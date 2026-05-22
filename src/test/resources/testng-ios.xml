@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<!--
+    Vivo Control iOS — TestNG Suite
+    Run: mvn test -Dplatform=ios
+    Prerequisites:
+      1. Set ios.device.name, ios.platform.version, ios.bundle.id in config.properties
+      2. Start Appium server with XCUITest driver installed (appium driver install xcuitest)
+      3. For physical device: set ios.udid in config.properties
+-->
+<suite name="Vivo Control iOS UI Tests" verbose="1" parallel="false">
+
+    <!-- ── Add iOS test classes here as they are built ── -->
+
+</suite>

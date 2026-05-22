@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<!--
+    Vivo Control Android — TestNG Suite
+    Run: mvn test  (or mvn test -Dplatform=android)
+    Run order: Smoke → Login UI → OTP UI
+-->
+<suite name="Vivo Control Android UI Tests" verbose="1" parallel="false">
+
+    <!-- ── Smoke — must pass before anything else runs ── -->
+    <test name="Smoke Test — App Launch">
+        <classes>
+            <class name="com.vivocontrol.tests.android.SmokeTest"/>
+        </classes>
+    </test>
+
+    <!-- ── P0: Phone Login screen UI tests ── -->
+    <test name="US-001 Phone Login UI Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.auth.PhoneLoginUITests"/>
+        </classes>
+    </test>
+
+    <!-- ── P0: OTP Verification screen UI tests ── -->
+    <test name="US-002 OTP Screen UI Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.auth.OtpScreenUITests"/>
+        </classes>
+    </test>
+
+</suite>

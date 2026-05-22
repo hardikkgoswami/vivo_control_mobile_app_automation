@@ -1,0 +1,49 @@
+package com.vivocontrol.utils;
+
+import com.vivocontrol.base.DriverManager;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+
+/**
+ * WaitUtil
+ *
+ * Centralised wait helpers. Always use these instead of Thread.sleep().
+ * All waits use the configured explicit.wait timeout from config.properties.
+ */
+public class WaitUtil {
+
+    private WaitUtil() {}
+
+    public static WebElement waitForVisible(By locator) {
+        return DriverManager.getWait()
+                .until(ExpectedConditions.visibilityOfElementLocated(locator));
+    }
+
+    public static WebElement waitForClickable(By locator) {
+        return DriverManager.getWait()
+                .until(ExpectedConditions.elementToBeClickable(locator));
+    }
+
+    public static boolean waitForInvisible(By locator) {
+        return DriverManager.getWait()
+                .until(ExpectedConditions.invisibilityOfElementLocated(locator));
+    }
+
+    public static WebElement waitForVisible(By locator, int timeoutSeconds) {
+        return new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(timeoutSeconds))
+                .until(ExpectedConditions.visibilityOfElementLocated(locator));
+    }
+
+    public static boolean isElementPresent(By locator) {
+        try {
+            DriverManager.getDriver().findElement(locator);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+}

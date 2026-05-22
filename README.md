@@ -1,98 +1,102 @@
-# Vevo Control — Android UI Automation Framework
+# Vivo Control — Mobile UI Automation Framework
 
-Built with: Java 11 · Appium 9 · UiAutomator2 · TestNG · Allure Reports
+Built with: Java 11 · Appium 9 · UiAutomator2 / XCUITest · TestNG · Allure Reports
 
 ---
 
 ## Project Structure
 
 ```
-vevo-android-automation/
-├── src/test/java/com/vevocontrol/
+vivocontrol-mobile-automation/
+├── src/test/java/com/vivocontrol/
 │   ├── base/
-│   │   ├── BaseTest.java          # Parent class for all tests — driver lifecycle, screenshots
-│   │   └── DriverManager.java     # AndroidDriver init, get, quit (ThreadLocal)
+│   │   ├── BaseTest.java              # Parent for all tests — driver lifecycle, screenshots
+│   │   └── DriverManager.java         # Platform-agnostic driver init (Android + iOS)
 │   ├── config/
-│   │   └── ConfigReader.java      # Type-safe config reader from config.properties
+│   │   └── ConfigReader.java          # Type-safe config reader from config.properties
 │   ├── pages/
-│   │   ├── PhoneLoginPage.java    # Page Object — Phone Login screen
-│   │   └── OtpVerificationPage.java  # Page Object — OTP screen
+│   │   ├── android/                   # Android page objects (AndroidDriver)
+│   │   │   ├── PhoneLoginPage.java
+│   │   │   ├── OtpVerificationPage.java
+│   │   │   └── HomePage.java
+│   │   └── ios/                       # iOS page objects (IOSDriver) — added as needed
 │   ├── tests/
-│   │   ├── SmokeTest.java         # App launch smoke test
-│   │   └── auth/
-│   │       ├── PhoneLoginUITests.java   # TS-001-01 to TS-001-08
-│   │       └── OtpScreenUITests.java    # TS-002-03, TS-002-07 to TS-002-09
+│   │   ├── android/                   # Android test classes
+│   │   │   ├── SmokeTest.java
+│   │   │   └── auth/
+│   │   │       ├── PhoneLoginUITests.java
+│   │   │       └── OtpScreenUITests.java
+│   │   └── ios/                       # iOS test classes — added as needed
 │   └── utils/
-│       ├── WaitUtil.java          # Centralised explicit wait helpers
-│       └── ScreenshotUtil.java    # Screenshot capture for Allure
+│       ├── WaitUtil.java              # Centralised explicit wait helpers
+│       └── ScreenshotUtil.java        # Screenshot capture for Allure
 ├── src/test/resources/
-│   ├── config.properties          # All config — device, app, timeouts, test data
-│   └── testng.xml                 # TestNG suite — defines run order
-└── .github/workflows/
-    └── android-ui-tests.yml       # CI/CD — GitHub Actions
+│   ├── config.properties              # All config — platform, device, app, timeouts
+│   ├── testng-android.xml             # Android TestNG suite
+│   └── testng-ios.xml                 # iOS TestNG suite
+└── pom.xml
 ```
 
 ---
 
 ## Setup Before Running
 
-### 1. Prerequisites
+### 1. Prerequisites — Android
 
-- Java 11+ installed
-- Maven installed
-- Appium 2 installed: `npm install -g appium`
+- Java 11+
+- Maven
+- Appium 2: `npm install -g appium`
 - UiAutomator2 driver: `appium driver install uiautomator2`
-- Android device or emulator connected
+- Android device or emulator connected (`adb devices` to verify)
 
-### 2. Update config.properties
+### 2. Prerequisites — iOS
 
-Open `src/test/resources/config.properties` and update:
+- Xcode installed
+- XCUITest driver: `appium driver install xcuitest`
+- iOS simulator or physical device connected
+
+### 3. Update config.properties
+
+Open `src/test/resources/config.properties` and update for your environment:
 
 ```properties
-# Path to your downloaded staging APK
-app.path=/path/to/vevo-control-staging.apk
+# Active platform: android | ios
+platform=android
 
-# Your connected device name (run: adb devices)
-device.name=emulator-5554
+# Android
+device.name=<your-device-serial>       # from: adb devices
+platform.version=13
+app.path=/path/to/vivocontrol-staging.apk
+app.package=com.vivotenant
+app.activity=.ui.splash.ActivitySplash
 
-# Android version on your device
-platform.version=13.0
-```
-
-### 3. Find real locators with Appium Inspector
-
-The page objects use placeholder locators. Before running:
-
-1. Download [Appium Inspector](https://github.com/appium/appium-inspector/releases)
-2. Start the Appium server: `appium`
-3. Connect your device and launch the app
-4. Inspect each element and update the locators in:
-   - `PhoneLoginPage.java`
-   - `OtpVerificationPage.java`
-
-### 4. Start Appium server
-
-```bash
-appium
+# iOS (when adding iOS tests)
+ios.device.name=iPhone 15
+ios.platform.version=17.0
+ios.bundle.id=com.vivotenant
+# ios.udid=<udid>                       # physical device only
 ```
 
 ---
 
 ## Running Tests
 
-### Run full suite
+### Android (default)
 ```bash
 mvn test
+# or explicitly:
+mvn test -Dplatform=android
 ```
 
-### Run only smoke test
+### iOS
 ```bash
-mvn test -Dtest=SmokeTest
+mvn test -Dplatform=ios
 ```
 
-### Run login screen tests only
+### Run a specific test class
 ```bash
-mvn test -Dtest=PhoneLoginUITests
+mvn test -Dplatform=android -Dtest=SmokeTest
+mvn test -Dplatform=android -Dtest=PhoneLoginUITests
 ```
 
 ### Generate Allure report
@@ -102,10 +106,10 @@ mvn allure:serve
 
 ---
 
-## Test Coverage (Phase 1 — UI only, no API needed)
+## Test Coverage — Vivo Control Android (Phase 1)
 
-| Test ID     | Description                                          | Status  |
-|-------------|------------------------------------------------------|---------|
+| Test ID     | Description                                          | Status   |
+|-------------|------------------------------------------------------|----------|
 | NFT-01      | App launches, login screen shown                     | ✅ Ready |
 | TS-001-01   | Valid phone number enables Continue button           | ✅ Ready |
 | TS-001-02   | Empty phone number keeps Continue disabled           | ✅ Ready |
@@ -115,23 +119,15 @@ mvn allure:serve
 | TS-001-06   | Keyboard shown automatically on screen open          | ✅ Ready |
 | TS-001-07   | Keyboard dismissed on outside tap                    | ✅ Ready |
 | TS-001-08   | Whitespace-only number rejected                      | ✅ Ready |
+| TS-002-01   | Correct OTP navigates to home screen                 | ✅ Ready |
+| TS-002-02   | Incorrect OTP shows error label                      | ✅ Ready |
 | TS-002-03   | Resend button disabled during 60-second cooldown     | ✅ Ready |
-| TS-002-07   | OTP field auto-focuses with keyboard on open         | ✅ Ready |
-| TS-002-08   | Keyboard dismissed on outside tap (OTP screen)       | TS-002-08 |
-| TS-002-09   | Verify not called for OTP shorter than 6 digits      | ✅ Ready |
-
-**Note:** Locators marked with `// TODO` in page objects must be updated with
-real resource-ids from Appium Inspector before tests can run against the device.
-
----
-
-## Next Steps (once Tracy provides credentials)
-
-- Add `test.phone.valid` to `config.properties`
-- Write end-to-end login test (TS-001-01 full flow)
-- Add token storage verification tests (TS-001-06, TS-001-07)
-- Expand to door unlock and call screen tests
+| TS-002-04   | Resend button enabled after cooldown, new OTP sent   | ✅ Ready |
+| TS-002-06   | Network error shown when offline during verification | ✅ Ready |
+| TS-002-07   | OTP field auto-focuses on screen open                | ✅ Ready |
+| TS-002-08   | Keyboard dismissed on outside tap (OTP screen)       | ✅ Ready |
+| TS-002-09   | Verify disabled for OTP shorter than 6 digits        | ✅ Ready |
 
 ---
 
-*Framework built for Vevo Control · QA Automation Engineer: Hardik Goswami*
+*Framework built for Vivo Control · QA Automation Engineer: Hardik Goswami*

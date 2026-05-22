@@ -1,0 +1,25 @@
+# Maven build output
+target/
+
+# APK / IPA binaries (large, environment-specific — pass via -Dapp.path at runtime)
+*.apk
+*.ipa
+
+# IDE — IntelliJ
+.idea/
+*.iml
+
+# IDE — VS Code
+.vscode/
+
+# IDE — Eclipse
+.classpath
+.project
+.settings/
+
+# Allure HTML report (generated from target/allure-results, not source)
+allure-report/
+
+# OS
+.DS_Store
+Thumbs.db
