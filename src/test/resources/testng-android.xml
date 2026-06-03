@@ -29,4 +29,25 @@
         </classes>
     </test>
 
+    <!-- ── P0: Sign Out tests — login once, sign out scenarios only ── -->
+    <test name="US-009 Sign Out Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.signout.SignOutTests"/>
+        </classes>
+    </test>
+
+    <!-- ── P0: Incoming Call tests — requires Chrome + Appium running together ── -->
+    <test name="US-003 Incoming Call Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.incomingcall.IncomingCallTests"/>
+        </classes>
+    </test>
+
+    <!-- ── P0: Decline / Missed Call tests — requires Chrome + Appium running together ── -->
+    <test name="US-005 Decline Missed Call Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.declinemissedcall.DeclineMissedCallTests"/>
+        </classes>
+    </test>
+
 </suite>

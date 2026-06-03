@@ -17,7 +17,8 @@ target/
 .project
 .settings/
 
-# Allure HTML report (generated from target/allure-results, not source)
+# Allure — local CLI cache and generated HTML report
+.allure/
 allure-report/
 
 # OS
