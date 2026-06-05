@@ -3,13 +3,17 @@ package com.vivocontrol.pages.web;
 import com.vivocontrol.base.ChromeDriverManager;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * DoorPanelPage — Web (Selenium)
@@ -36,19 +40,10 @@ public class DoorPanelPage {
     // then find the first clickable button inside it.
     // Adjust the ancestor step count [1] or class filter if your HTML differs.
     private final By residentContainer = By.xpath(
-        "//*[contains(text(),'Hardik Goswami') or contains(text(),'Unit 1')]"
+        "//*[contains(text(),'Hardik Goswami') or contains(text(),'Unit 100')]"
     );
 
-    private final By unit1CallButton = By.xpath(
-        "//*[contains(text(),'Hardik Goswami')]"
-        + "/ancestor::*[self::div or self::li or self::section or self::article][1]"
-        + "//button"
-    );
-
-    // Fallback — any button on the page with 'Call' text (use if above fails)
-    private final By anyCallButton = By.xpath(
-        "//span[@class='dir-tenant-name' and text()='Hardik Goswami']//ancestor::div[@class='dir-unit-card']//div[@data-controller='call-button']"
-    );
+    private final By unit100CallButton = By.xpath("//span[text()='Hardik Goswami']//ancestor::*[@class='dir-unit-card']//button[@class='dir-call-btn']");
 
     // Cancel button shown on the door panel after a call is initiated
     private final By cancelCallButton = By.xpath("//button[contains(normalize-space(), 'Cancel')]");
@@ -72,15 +67,22 @@ public class DoorPanelPage {
         log.info("Waiting for Unit 1 / Hardik Goswami section to load");
         wait.until(ExpectedConditions.visibilityOfElementLocated(residentContainer));
 
-        log.info("Clicking Call button");
-        try {
-            wait.until(ExpectedConditions.elementToBeClickable(unit1CallButton)).click();
-            log.info("Clicked Call button via resident container scope");
-        } catch (Exception e) {
-            log.warn("Scoped locator failed — falling back to any 'Call' button: {}", e.getMessage());
-            wait.until(ExpectedConditions.elementToBeClickable(anyCallButton)).click();
-            log.info("Clicked Call button via fallback locator");
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+
+        for (int i = 0; i < 10; i++) {
+            List<WebElement> buttons = driver.findElements(unit100CallButton);
+
+            if (!buttons.isEmpty()) {
+                js.executeScript("arguments[0].scrollIntoView({block:'center'});", buttons.get(0));
+                js.executeScript("arguments[0].click();", buttons.get(0));
+                log.info("Clicked Call button");
+                return;
+            }
+
+            js.executeScript("window.scrollBy(0, 300)");
         }
+
+        throw new NoSuchElementException("Call button not found");
     }
 
     @Step("Click Cancel button on door panel to send cancel_call / hangup FCM to device")

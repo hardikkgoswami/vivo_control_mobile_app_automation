@@ -66,7 +66,7 @@ public class DriverManager {
                 .setApp(appPath)
                 .setAppPackage(config.appPackage())
                 .setAppActivity(config.appActivity())
-                .setNoReset(false)
+                .setNoReset(true)
                 .setFullReset(false)
                 .setNewCommandTimeout(Duration.ofSeconds(120))
                 .setAutoGrantPermissions(true);
@@ -113,6 +113,26 @@ public class DriverManager {
             driverThread.remove();
             log.info("Driver quit successfully.");
         }
+    }
+
+    public static void terminateApp() {
+        String platform = config.platform().toLowerCase();
+        if (platform.equals("ios")) {
+            ((IOSDriver) driverThread.get()).terminateApp(config.iosBundleId());
+        } else {
+            ((AndroidDriver) driverThread.get()).terminateApp(config.appPackage());
+        }
+        log.info("App terminated — login session preserved.");
+    }
+
+    public static void activateApp() {
+        String platform = config.platform().toLowerCase();
+        if (platform.equals("ios")) {
+            ((IOSDriver) driverThread.get()).activateApp(config.iosBundleId());
+        } else {
+            ((AndroidDriver) driverThread.get()).activateApp(config.appPackage());
+        }
+        log.info("App activated.");
     }
 
     public static void resetApp() {

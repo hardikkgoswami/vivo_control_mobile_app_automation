@@ -2,6 +2,7 @@ package com.vivocontrol.tests.android.incomingcall;
 
 import com.vivocontrol.base.BaseTest;
 import com.vivocontrol.base.ChromeDriverManager;
+import com.vivocontrol.base.DriverManager;
 import com.vivocontrol.config.ConfigReader;
 import com.vivocontrol.pages.android.ActivityCallRequestPage;
 import com.vivocontrol.pages.android.HomePage;
@@ -9,10 +10,16 @@ import com.vivocontrol.pages.android.IncomingCallNotificationPage;
 import com.vivocontrol.pages.android.OtpVerificationPage;
 import com.vivocontrol.pages.android.PhoneLoginPage;
 import com.vivocontrol.pages.web.DoorPanelPage;
+
+import io.appium.java_client.android.AndroidDriver;
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 import io.qameta.allure.*;
 import org.aeonbits.owner.ConfigFactory;
 import org.testng.Assert;
+import org.testng.ITestResult;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -48,35 +55,42 @@ public class IncomingCallTests extends BaseTest {
     @BeforeClass(alwaysRun = true)
     @Override
     public void setUp() {
-        super.setUp();                          // starts Appium AndroidDriver
+        super.setUp();
         homePage         = new HomePage();
         notificationPage = new IncomingCallNotificationPage();
         callRequestPage  = new ActivityCallRequestPage();
-        loginToApp();                           // login to mobile app first
-        ChromeDriverManager.initChromeDriver(); // launch Chrome after app login confirmed
-        doorPanel        = new DoorPanelPage(); // requires ChromeDriver — must be after initChromeDriver
+        if (new PhoneLoginPage().isDisplayed(5)) {
+            loginToApp();
+        }
+        ChromeDriverManager.initChromeDriver();
+        doorPanel = new DoorPanelPage();
     }
 
-    /**
-     * No app reset between tests — just ensure the app is on the Home screen.
-     * Re-login only if a previous test left us on the login screen.
-     */
     @BeforeMethod(alwaysRun = true)
     @Override
     public void resetBeforeEachTest() {
-        log.info("Pre-test check: ensuring Android app is on Home screen");
+        log.info("Launching app before test");
+        DriverManager.activateApp();
         if (!homePage.isDisplayed()) {
-            log.info("Home screen not visible — re-logging in before test");
+            log.info("Home screen not visible after launch — logging in");
             loginToApp();
         }
-        log.info("Pre-test check passed — app is logged in and Home screen is visible");
+    }
+
+    @AfterMethod(alwaysRun = true)
+    @Override
+    public void captureOnFailure(ITestResult result) {
+        super.captureOnFailure(result);
+        notificationPage.closeShadeIfOpen();
+        DriverManager.terminateApp();
     }
 
     @AfterClass(alwaysRun = true)
     @Override
     public void tearDown() {
-        ChromeDriverManager.quitChromeDriver(); // quit Chrome first
-        super.tearDown();                       // then quit Appium
+        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.HOME));
+        ChromeDriverManager.quitChromeDriver();
+        super.tearDown();
     }
 
     // ── Tests ────────────────────────────────────────────────────────────────
@@ -149,7 +163,7 @@ public class IncomingCallTests extends BaseTest {
         log.info("TC_003_01 PASSED — VOIP notification received and ActivityCallRequest launched");
     }
 
-    @Test(priority = 1, groups = "cancelincomingcall",
+    @Test(priority = 1, groups = "incomingcall",
           description = "TC_003_02: cancel_call / hangup notification dismisses incoming call UI")
     @Story("US-003 FCM VOIP Incoming Call")
     @Severity(SeverityLevel.BLOCKER)

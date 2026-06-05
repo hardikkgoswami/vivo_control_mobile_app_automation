@@ -2,6 +2,8 @@ package com.vivocontrol.pages.android;
 
 import com.vivocontrol.base.DriverManager;
 import io.appium.java_client.android.AndroidDriver;
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -60,8 +62,14 @@ public class IncomingCallNotificationPage {
 
     @Step("Close notification shade")
     public void closeShade() {
-        log.info("Closing notification shade via back");
-        DriverManager.getDriver().navigate().back();
+        log.info("Closing notification shade via back key");
+        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.BACK));
+    }
+
+    @Step("Collapse notification shade if open")
+    public void closeShadeIfOpen() {
+        log.info("Pressing back to dismiss notification shade if open");
+        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.BACK));
     }
 
     @Step("Expand notification to reveal action buttons")
