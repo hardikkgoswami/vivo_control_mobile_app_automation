@@ -224,6 +224,157 @@ public class IncomingCallTests extends BaseTest {
         log.info("TC_003_02 PASSED — cancel_call / hangup notification dismissed the incoming call UI");
     }
 
+    @Test(priority = 2, groups = "incomingcall",
+          description = "TC_003_03: Missed call notification shows in status bar when incoming call is not answered")
+    @Story("US-003 FCM VOIP Incoming Call")
+    @Severity(SeverityLevel.CRITICAL)
+    @Description(
+        "Trigger an incoming VOIP call from the staging door panel. " +
+        "Verify the incoming call notification arrives in the shade. " +
+        "Leave the call unanswered and wait up to 90 s for it to auto-disconnect " +
+        "(call status: ringing → missed). " +
+        "Verify that the device logcat contains the FCM notificationType 'missed_call'. " +
+        "Finally verify that MissedCallNotification is displayed in the Android status bar."
+    )
+    public void missedCallNotificationShownInStatusBar() {
+        log.info("Running TC_003_03");
+
+        // ── Precondition ──────────────────────────────────────────────────────
+        Assert.assertTrue(
+            homePage.isDisplayed(),
+            "Precondition failed: Android app must be logged in and Home screen visible " +
+            "before triggering the call"
+        );
+        log.info("Precondition OK — user is logged in, Home screen visible");
+
+        // ── Step 1: Trigger incoming call from door panel ─────────────────────
+        log.info("Step 1 — Opening staging door panel in Chrome");
+        doorPanel.open();
+        Assert.assertTrue(
+            doorPanel.isLoaded(),
+            "Step 1 failed: door panel did not load — Unit 1 / Hardik Goswami section not found"
+        );
+        doorPanel.clickCallButton();
+        log.info("Step 1 — Call triggered from door panel; FCM push en route to device");
+
+        // ── Step 2: Verify incoming call notification is ringing ──────────────
+        log.info("Step 2 — Opening notification shade to confirm call is ringing on device");
+        notificationPage.openShade();
+        Assert.assertTrue(
+            notificationPage.isCallNotificationReceived(),
+            "Step 2 failed: 'Visitor' notification not received within 30 s — " +
+            "call is not in ringing state, cannot proceed with missed call test"
+        );
+        log.info("Step 2 — Incoming call confirmed ringing on device");
+
+        // ── Step 3: Leave call unanswered — verify call status changes ─────────
+        // Shade stays open so WebDriverWait can poll the ringing notification.
+        // Disappearance of the "Visitor" notification confirms the call is no
+        // longer active (status: disconnected / missed) before we check for
+        // the missed_call FCM notification.
+        log.info("Step 3 — Leaving call unanswered; waiting up to 90 s for call to auto-disconnect");
+        Assert.assertTrue(
+            notificationPage.waitForIncomingCallToAutoDisconnect(),
+            "Step 3 failed: incoming call notification still visible after 90 s — " +
+            "call status did not change to disconnected; server ring timeout may be longer than expected"
+        );
+        log.info("Step 3 — Call status confirmed: no longer ringing (auto-disconnected)");
+
+        // ── Step 4: Verify notificationType 'missed_call' received in device logs
+        log.info("Step 4 — Verifying FCM notificationType 'missed_call' in device logcat");
+        Assert.assertTrue(
+            notificationPage.isMissedCallNotificationTypeInLogs(),
+            "Step 4 failed: 'missed_call' notificationType not found in device logcat — " +
+            "server may not have sent the missed_call FCM, or the app does not log the FCM type"
+        );
+        log.info("Step 4 — FCM notificationType 'missed_call' confirmed in device logs");
+
+        // ── Step 5: Verify MissedCallNotification in status bar ───────────────
+        log.info("Step 5 — Verifying MissedCallNotification is displayed in status bar");
+        Assert.assertTrue(
+            notificationPage.isMissedCallNotificationDisplayed(),
+            "Step 5 failed: 'Missed Call' notification not found in status bar within 30 s — " +
+            "notification text locator may need updating via Appium Inspector"
+        );
+        log.info("Step 5 — MissedCallNotification confirmed in status bar");
+        notificationPage.closeShade();
+
+        log.info("TC_003_03 PASSED — Missed call notification displayed after call auto-disconnected unanswered");
+    }
+
+    @Test(priority = 99, groups = "incomingcall",
+          description = "TC_003_08: VOIP notification wakes screen when device is locked")
+    @Story("US-003 FCM VOIP Incoming Call")
+    @Severity(SeverityLevel.NORMAL)
+    @Description(
+        "Lock the device screen, then trigger an incoming VOIP call from the staging door panel. " +
+        "Verify that the VOIP notification wakes the screen and launches the full-screen " +
+        "ActivityCallRequest UI showing caller name 'Visitor' and subtitle 'Incoming Video Call'. " +
+        "Tap Decline to clean up after verification."
+    )
+    public void voipNotificationWakesLockedScreen() {
+        log.info("Running TC_003_08");
+
+        // ── Precondition ──────────────────────────────────────────────────────
+        Assert.assertTrue(
+            homePage.isDisplayed(),
+            "Precondition failed: Home screen must be visible before locking the device"
+        );
+        log.info("Precondition OK — Home screen visible");
+
+        // ── Step 1: Lock the device screen ────────────────────────────────────
+        log.info("Step 1 — Locking device screen via Power key");
+        notificationPage.lockScreen();
+        log.info("Step 1 — Device screen locked");
+
+        // ── Step 2: Trigger incoming VOIP call from door panel ────────────────
+        log.info("Step 2 — Triggering VOIP call from staging door panel");
+        doorPanel.open();
+        Assert.assertTrue(
+            doorPanel.isLoaded(),
+            "Step 2 failed: door panel did not load — Unit 1 / Hardik Goswami section not found"
+        );
+        doorPanel.clickCallButton();
+        log.info("Step 2 — Call triggered; FCM push en route to locked device");
+
+        // ── Step 3: Verify screen woke up with full-screen call UI ────────────
+        try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
+        log.info("Step 3 — Verifying screen woke up and full-screen call UI is displayed");
+        Assert.assertTrue(
+            notificationPage.isLockScreenCallUiDisplayed(),
+            "Step 3 failed: full-screen call UI not visible within 30 s — " +
+            "screen did not wake up or ActivityCallRequest was not launched over lock screen"
+        );
+        log.info("Step 3 — Screen woke up, full-screen call UI is visible");
+
+        // ── Step 4: Verify caller name and call subtitle on lock screen ───────
+        try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
+        log.info("Step 4 — Verifying caller name and subtitle on lock screen call UI");
+        Assert.assertTrue(
+            notificationPage.isLockScreenCallerNameCorrect(),
+            "Step 4 failed: caller name is not 'Visitor' on lock screen call UI"
+        );
+        Assert.assertTrue(
+            notificationPage.isLockScreenCallSubtitleCorrect(),
+            "Step 4 failed: call subtitle is not 'Incoming Video Call' on lock screen call UI"
+        );
+        log.info("Step 4 — Caller name 'Visitor' and subtitle 'Incoming Video Call' confirmed");
+
+        // ── Step 5: Decline call and wake screen for next test ───────────────
+        try { Thread.sleep(5000); } catch (InterruptedException ignored) {}
+        log.info("Step 5 — Declining call to clean up");
+        notificationPage.tapLockScreenDecline();
+        log.info("Step 5 — Call declined");
+
+        // Wake and unlock the device so the next test's @BeforeMethod
+        // can activate the app without hitting the lock screen.
+        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.POWER));
+        ((AndroidDriver) DriverManager.getDriver()).unlockDevice();
+        log.info("Step 5 — Screen woken up and device unlocked, ready for next test");
+
+        log.info("TC_003_08 PASSED — VOIP notification woke locked screen and displayed full-screen call UI");
+    }
+
     // ── Private helpers ──────────────────────────────────────────────────────
 
     private void loginToApp() {

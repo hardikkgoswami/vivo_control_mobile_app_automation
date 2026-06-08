@@ -50,4 +50,11 @@
         </classes>
     </test>
 
+    <!-- ── P0: Incoming Video Call — Answer & Hang Up — requires Chrome + Appium running together ── -->
+    <test name="US-004 Incoming Video Call Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.answervideocall.IncomingVideoCallTests"/>
+        </classes>
+    </test>
+
 </suite>

@@ -11,7 +11,10 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.openqa.selenium.logging.LogEntry;
+
 import java.time.Duration;
+import java.util.List;
 
 /**
  * IncomingCallNotificationPage — Android
@@ -38,6 +41,18 @@ public class IncomingCallNotificationPage {
     // ── Notification locators (system UI window) ─────────────────────────────
     private final By notificationTitle   = By.xpath("//android.widget.TextView[@text='Visitor']");
     private final By notificationSubtext = By.xpath("//android.widget.TextView[@text='Incoming Video Call']");
+
+    // ── Full-screen call UI locators (ActivityCallRequest over lock screen) ──
+    // Resource IDs confirmed from Appium Inspector XML on a locked device
+    private final By lockScreenCallerName   = By.id("com.vivotenant:id/tvCallerName");
+    private final By lockScreenCallSubtitle = By.id("com.vivotenant:id/tvCallSubtitle");
+    private final By lockScreenBtnDecline   = By.id("com.vivotenant:id/btnDecline");
+
+    // Missed call notification — sent by server when notificationType='missed_call'
+    // Text must be confirmed via Appium Inspector once the app delivers the notification
+    private final By missedCallNotificationTitle = By.xpath(
+        "//android.widget.TextView[@text='Missed Call']"
+    );
 
     // Expand button scoped to the Vivo Tenant incoming call notification row
     private final By expandChevron = By.xpath(
@@ -149,6 +164,103 @@ public class IncomingCallNotificationPage {
             return true;
         } catch (Exception e) {
             log.warn("Notification still visible after decline");
+            return false;
+        }
+    }
+
+    @Step("Lock device screen by pressing Power key")
+    public void lockScreen() {
+        log.info("Pressing Power key to lock device screen");
+        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.POWER));
+    }
+
+    @Step("Wait up to 30 s for full-screen call UI to appear on lock screen")
+    public boolean isLockScreenCallUiDisplayed() {
+        try {
+            new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(30))
+                    .until(ExpectedConditions.visibilityOfElementLocated(lockScreenCallerName));
+            log.info("Full-screen call UI visible on lock screen — screen woke up");
+            return true;
+        } catch (Exception e) {
+            log.warn("Full-screen call UI not visible within 30 s — screen may not have woken up");
+            return false;
+        }
+    }
+
+    @Step("Verify caller name shows 'Visitor' on lock screen call UI")
+    public boolean isLockScreenCallerNameCorrect() {
+        try {
+            String text = DriverManager.getDriver().findElement(lockScreenCallerName).getText();
+            log.info("Lock screen caller name: '{}'", text);
+            return "Visitor".equals(text);
+        } catch (Exception e) {
+            log.warn("Could not read lock screen caller name: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    @Step("Verify call subtitle shows 'Incoming Video Call' on lock screen call UI")
+    public boolean isLockScreenCallSubtitleCorrect() {
+        try {
+            String text = DriverManager.getDriver().findElement(lockScreenCallSubtitle).getText();
+            log.info("Lock screen call subtitle: '{}'", text);
+            return "Incoming Video Call".equals(text);
+        } catch (Exception e) {
+            log.warn("Could not read lock screen call subtitle: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    @Step("Tap Decline on full-screen lock screen call UI to dismiss call")
+    public void tapLockScreenDecline() {
+        log.info("Tapping Decline button on lock screen call UI");
+        new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(10))
+                .until(ExpectedConditions.elementToBeClickable(lockScreenBtnDecline))
+                .click();
+        log.info("Decline tapped — call dismissed from lock screen");
+    }
+
+    @Step("Verify missed_call FCM was received — check logcat for 'missed_calls_channel' (notification channel id=2001)")
+    public boolean isMissedCallNotificationTypeInLogs() {
+        try {
+            List<LogEntry> logs = DriverManager.getDriver().manage().logs().get("logcat").getAll();
+            boolean found = logs.stream()
+                    .anyMatch(entry -> entry.getMessage().contains("missed_calls_channel"));
+            if (found) {
+                log.info("'missed_calls_channel' confirmed in device logcat — missed_call FCM was processed by the app");
+            } else {
+                log.warn("'missed_calls_channel' not found in logcat — call may not have been missed yet, or notification was not created");
+            }
+            return found;
+        } catch (Exception e) {
+            log.warn("Could not read logcat: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    @Step("Wait up to 90 s for incoming call to auto-disconnect (natural ring timeout)")
+    public boolean waitForIncomingCallToAutoDisconnect() {
+        try {
+            new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(90))
+                    .until(ExpectedConditions.invisibilityOfElementLocated(notificationTitle));
+            log.info("Incoming call notification disappeared — call auto-disconnected");
+            return true;
+        } catch (Exception e) {
+            log.warn("Incoming call notification still visible after 90 s — call did not auto-disconnect");
+            return false;
+        }
+    }
+
+    @Step("Wait up to 30 s for missed call notification to appear in status bar")
+    public boolean isMissedCallNotificationDisplayed() {
+        try {
+            new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(NOTIFICATION_TIMEOUT_SEC))
+                    .until(ExpectedConditions.visibilityOfElementLocated(missedCallNotificationTitle));
+            log.info("Missed call notification visible in status bar");
+            return true;
+        } catch (Exception e) {
+            log.warn("Missed call notification not found within {} s — locator may need updating via Appium Inspector",
+                    NOTIFICATION_TIMEOUT_SEC);
             return false;
         }
     }
