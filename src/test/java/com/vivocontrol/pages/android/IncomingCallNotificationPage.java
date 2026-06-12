@@ -11,10 +11,7 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.openqa.selenium.logging.LogEntry;
-
 import java.time.Duration;
-import java.util.List;
 
 /**
  * IncomingCallNotificationPage — Android
@@ -131,6 +128,7 @@ public class IncomingCallNotificationPage {
     @Step("Tap video answer button (green) on notification to launch ActivityCallRequest")
     public void tapVideoAnswerButton() {
         log.info("Tapping video answer button on incoming call notification");
+        DriverManager.drainLogcat();
         new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(NOTIFICATION_TIMEOUT_SEC))
                 .until(ExpectedConditions.elementToBeClickable(videoAnswerButton))
                 .click();
@@ -222,20 +220,7 @@ public class IncomingCallNotificationPage {
 
     @Step("Verify missed_call FCM was received — check logcat for 'missed_calls_channel' (notification channel id=2001)")
     public boolean isMissedCallNotificationTypeInLogs() {
-        try {
-            List<LogEntry> logs = DriverManager.getDriver().manage().logs().get("logcat").getAll();
-            boolean found = logs.stream()
-                    .anyMatch(entry -> entry.getMessage().contains("missed_calls_channel"));
-            if (found) {
-                log.info("'missed_calls_channel' confirmed in device logcat — missed_call FCM was processed by the app");
-            } else {
-                log.warn("'missed_calls_channel' not found in logcat — call may not have been missed yet, or notification was not created");
-            }
-            return found;
-        } catch (Exception e) {
-            log.warn("Could not read logcat: {}", e.getMessage());
-            return false;
-        }
+        return DriverManager.checkLogcat("missed_calls_channel", "missed_call FCM processed by app");
     }
 
     @Step("Wait up to 90 s for incoming call to auto-disconnect (natural ring timeout)")

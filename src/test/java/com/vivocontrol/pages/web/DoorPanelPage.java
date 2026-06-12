@@ -103,4 +103,16 @@ public class DoorPanelPage {
             return false;
         }
     }
+
+    @Step("Wait up to 15 s for panel call screen to close after hang-up (Cancel button disappears)")
+    public boolean isCallEndedOnPanel() {
+        try {
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(cancelCallButton));
+            log.info("Panel call screen closed — Cancel button no longer visible");
+            return true;
+        } catch (Exception e) {
+            log.warn("Panel call screen still showing Cancel button after hang-up");
+            return false;
+        }
+    }
 }

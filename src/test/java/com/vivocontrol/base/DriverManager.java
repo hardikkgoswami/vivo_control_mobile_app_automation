@@ -13,6 +13,8 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.openqa.selenium.logging.LogEntry;
+
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.time.Duration;
@@ -150,6 +152,32 @@ public class DriverManager {
             android.activateApp(config.appPackage());
             grantRuntimePermissions();
             log.info("App reset — data cleared and relaunched (Android).");
+        }
+    }
+
+    // ── Logcat utilities (shared by all page objects) ────────────────────────
+
+    public static void drainLogcat() {
+        try {
+            driverThread.get().manage().logs().get("logcat").getAll();
+        } catch (Exception e) {
+            log.warn("Could not drain logcat buffer: {}", e.getMessage());
+        }
+    }
+
+    public static boolean checkLogcat(String token, String description) {
+        try {
+            List<LogEntry> logs = driverThread.get().manage().logs().get("logcat").getAll();
+            boolean found = logs.stream().anyMatch(e -> e.getMessage().contains(token));
+            if (found) {
+                log.info("'{}' confirmed in logcat — {}", token, description);
+            } else {
+                log.warn("'{}' not found in logcat — {}", token, description);
+            }
+            return found;
+        } catch (Exception e) {
+            log.warn("Could not read logcat while checking '{}': {}", token, e.getMessage());
+            return false;
         }
     }
 
