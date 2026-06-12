@@ -3,17 +3,14 @@ package com.vivocontrol.tests.android.declinemissedcall;
 import com.vivocontrol.base.BaseTest;
 import com.vivocontrol.base.ChromeDriverManager;
 import com.vivocontrol.base.DriverManager;
-import com.vivocontrol.config.ConfigReader;
 import com.vivocontrol.pages.android.HomePage;
 import com.vivocontrol.pages.android.IncomingCallNotificationPage;
-import com.vivocontrol.pages.android.OtpVerificationPage;
 import com.vivocontrol.pages.android.PhoneLoginPage;
 import com.vivocontrol.pages.web.DoorPanelPage;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
 import io.qameta.allure.*;
-import org.aeonbits.owner.ConfigFactory;
 import org.testng.Assert;
 import org.testng.ITestResult;
 import org.testng.annotations.AfterClass;
@@ -33,8 +30,6 @@ import org.testng.annotations.Test;
 @Epic("Vivo Control Android")
 @Feature("US-005 — Incoming Call: Decline / Missed Call")
 public class DeclineMissedCallTests extends BaseTest {
-
-    private static final ConfigReader config = ConfigFactory.create(ConfigReader.class);
 
     private HomePage                     homePage;
     private IncomingCallNotificationPage notificationPage;
@@ -156,22 +151,4 @@ public class DeclineMissedCallTests extends BaseTest {
         log.info("TS_005_01 PASSED — Call declined, notification dismissed, ActivityCallRequest gone");
     }
 
-    // ── Private helpers ──────────────────────────────────────────────────────
-
-    private void loginToApp() {
-        log.info("Logging in with phone: {}", config.testPhoneValid());
-        PhoneLoginPage loginPage = new PhoneLoginPage();
-        loginPage.enterPhoneNumber(config.testPhoneValid());
-        loginPage.tapSendCode();
-
-        OtpVerificationPage otpPage = new OtpVerificationPage();
-        otpPage.isStagingOtpDialogDisplayed();
-        String otp = otpPage.getStagingOtpDialogText().replace("Staging OTP: ", "").trim();
-        log.info("Using staging OTP: {}", otp);
-        otpPage.dismissStagingOtpDialog();
-        otpPage.enterOtp(otp);
-
-        Assert.assertTrue(homePage.isDisplayed(), "Home screen should appear after login");
-        log.info("Login successful");
-    }
 }

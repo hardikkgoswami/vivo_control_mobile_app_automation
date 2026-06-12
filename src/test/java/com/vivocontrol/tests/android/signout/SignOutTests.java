@@ -1,31 +1,35 @@
 package com.vivocontrol.tests.android.signout;
 
 import com.vivocontrol.base.BaseTest;
+import com.vivocontrol.base.ChromeDriverManager;
 import com.vivocontrol.base.DriverManager;
-import com.vivocontrol.config.ConfigReader;
 import com.vivocontrol.pages.android.AccountPage;
 import com.vivocontrol.pages.android.HomePage;
-import com.vivocontrol.pages.android.OtpVerificationPage;
 import com.vivocontrol.pages.android.PhoneLoginPage;
 import io.appium.java_client.android.AndroidDriver;
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 import io.qameta.allure.*;
-import org.aeonbits.owner.ConfigFactory;
+
+import java.io.IOException;
+
 import org.testng.Assert;
+import org.testng.ITestResult;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
-import java.util.Arrays;
-import java.util.Map;
 
 /**
  * SignOutTests — Android
  *
  * Tests for US-009 — Sign Out.
  *
- * Login happens ONCE in @BeforeClass. Between tests the app is NOT reset —
- * @BeforeMethod only navigates back to the Account screen, re-logging in if a
- * previous sign-out test left us on the login screen.
+ * Every test is independent. @BeforeMethod checks login state on each run —
+ * if the app is on the login screen it logs in first, then navigates to the
+ * Account screen. Tests can run individually or as a suite in any order.
  *
  * Covers:
  *   TS-009-01 — Sign out dialog content verified + login screen appears
@@ -37,12 +41,10 @@ import java.util.Map;
 @Feature("US-009 — Sign Out")
 public class SignOutTests extends BaseTest {
 
-    private static final ConfigReader config = ConfigFactory.create(ConfigReader.class);
-
     private HomePage    homePage;
     private AccountPage accountPage;
 
-    // ── Setup ────────────────────────────────────────────────────────────────
+    // ── Setup / Teardown ─────────────────────────────────────────────────────
 
     @BeforeClass(alwaysRun = true)
     @Override
@@ -50,23 +52,33 @@ public class SignOutTests extends BaseTest {
         super.setUp();
         homePage    = new HomePage();
         accountPage = new AccountPage();
-        loginToApp();
     }
 
-    /**
-     * Override BaseTest's @BeforeMethod — do NOT reset app data.
-     * Just ensure we are on the Account screen before each test,
-     * re-logging in only if a sign-out test left us on the login screen.
-     */
     @BeforeMethod(alwaysRun = true)
     @Override
     public void resetBeforeEachTest() {
-        log.info("Ensuring app is on Account screen before test");
-        if (!homePage.isDisplayed()) {
-            log.info("Not on home — re-logging in after previous sign-out");
+        DriverManager.activateApp();
+        if (new PhoneLoginPage().isDisplayed(5)) {
+            log.info("Login screen detected — logging in");
             loginToApp();
         }
+        log.info("Navigating to Account screen");
         homePage.tapAccountTab();
+    }
+
+    @AfterMethod(alwaysRun = true)
+    @Override
+    public void captureOnFailure(ITestResult result) {
+        super.captureOnFailure(result);
+        DriverManager.terminateApp();
+    }
+
+    @AfterClass(alwaysRun = true)
+    @Override
+    public void tearDown() {
+        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.HOME));
+        ChromeDriverManager.quitChromeDriver();
+        super.tearDown();
     }
 
     // ── Tests ────────────────────────────────────────────────────────────────
@@ -75,7 +87,10 @@ public class SignOutTests extends BaseTest {
           description = "TS-009-01: Sign out dialog content verified and login screen appears after confirming")
     @Story("US-009 Sign Out")
     @Severity(SeverityLevel.BLOCKER)
-    @Description("Tap Sign Out, verify confirmation dialog title and message, confirm sign out, assert login screen appears.")
+    @Description(
+        "Tap Sign Out, verify confirmation dialog title and message, confirm sign out, " +
+        "assert login screen appears."
+    )
     public void signOutNavigatesToLoginScreen() {
         log.info("Running TS-009-01");
 
@@ -83,25 +98,26 @@ public class SignOutTests extends BaseTest {
 
         Assert.assertTrue(
                 accountPage.isSignOutDialogDisplayed(),
-                "Sign Out confirmation dialog should appear after tapping Sign Out"
+                "TS-009-01: Sign Out confirmation dialog should appear"
         );
         Assert.assertEquals(
                 accountPage.getDialogTitle(),
                 "Sign Out",
-                "Dialog title should be 'Sign Out'"
+                "TS-009-01: dialog title should be 'Sign Out'"
         );
         Assert.assertEquals(
                 accountPage.getDialogMessage(),
                 "Are you sure you want to sign out?",
-                "Dialog message should ask for confirmation"
+                "TS-009-01: dialog message should ask for confirmation"
         );
 
         PhoneLoginPage loginPage = accountPage.confirmSignOut();
 
         Assert.assertTrue(
                 loginPage.isDisplayed(),
-                "Phone Login screen should be displayed after confirming sign out"
+                "TS-009-01: Phone Login screen should appear after confirming sign out"
         );
+        log.info("TS-009-01 PASSED");
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -110,28 +126,31 @@ public class SignOutTests extends BaseTest {
           description = "TS-009-02: App relaunched after sign out lands on login screen, not home")
     @Story("US-009 Sign Out")
     @Severity(SeverityLevel.BLOCKER)
-    @Description("After sign out, terminate and relaunch the app without clearing data. " +
-                 "App must open to the login screen — proving tokens were cleared on sign out.")
-    public void tokensAreClearedAfterSignOut() {
+    @Description(
+        "Sign out, then terminate and relaunch the app without clearing data. " +
+        "App must open to the login screen — proving tokens were cleared on sign out."
+    )
+    public void tokensAreClearedAfterSignOut() throws InterruptedException {
         log.info("Running TS-009-02");
 
         accountPage.tapSignOutButton();
         accountPage.confirmSignOut();
 
         AndroidDriver android = (AndroidDriver) DriverManager.getDriver();
+        Thread.sleep(5000);
         android.terminateApp(config.appPackage());
+        Thread.sleep(5000);
         android.activateApp(config.appPackage());
 
-        PhoneLoginPage loginPage = new PhoneLoginPage();
-
         Assert.assertTrue(
-                loginPage.isDisplayed(),
-                "App should open to login screen after relaunch — tokens must be cleared"
+                new PhoneLoginPage().isDisplayed(),
+                "TS-009-02: app should open to login screen after relaunch — tokens must be cleared"
         );
         Assert.assertFalse(
                 homePage.isDisplayed(),
-                "Home screen must NOT appear after relaunch — session should be gone"
+                "TS-009-02: home screen must NOT appear — session should be gone"
         );
+        log.info("TS-009-02 PASSED");
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -140,26 +159,30 @@ public class SignOutTests extends BaseTest {
           description = "TS-009-03: Back navigation after sign out stays on login screen")
     @Story("US-009 Sign Out")
     @Severity(SeverityLevel.CRITICAL)
-    @Description("After sign out, pressing Android back must not return to home. " +
-                 "The back stack should have been cleared by the sign out flow.")
-    public void backStackClearedAfterSignOut() {
+    @Description(
+        "Sign out, then press the Android back button on the login screen. " +
+        "App must stay on login screen — back stack was cleared on sign out."
+    )
+    public void backStackClearedAfterSignOut() throws InterruptedException {
         log.info("Running TS-009-03");
 
         accountPage.tapSignOutButton();
         PhoneLoginPage loginPage = accountPage.confirmSignOut();
 
-        Assert.assertTrue(loginPage.isDisplayed(), "Should be on login screen after sign out");
+        Assert.assertTrue(loginPage.isDisplayed(),
+                "TS-009-03: should be on login screen after sign out");
 
         DriverManager.getDriver().navigate().back();
 
         Assert.assertTrue(
                 loginPage.isDisplayed(),
-                "Back navigation must keep user on login screen — back stack should be cleared"
+                "TS-009-03: back navigation must keep user on login screen — back stack should be cleared"
         );
         Assert.assertFalse(
                 homePage.isDisplayed(),
-                "Home screen must not reappear after pressing back on login"
+                "TS-009-03: home screen must not reappear after pressing back on login"
         );
+        log.info("TS-009-03 PASSED");
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -168,78 +191,38 @@ public class SignOutTests extends BaseTest {
           description = "TS-009-05: Sign out while offline still clears session and navigates to login")
     @Story("US-009 Sign Out")
     @Severity(SeverityLevel.CRITICAL)
-    @Description("Disable Wi-Fi and mobile data, trigger sign out. " +
-                 "Even without a network connection the app must clear local data and show the login screen.")
-    public void offlineSignOutNavigatesToLogin() {
+    @Description(
+        "Disable Wi-Fi and mobile data, then sign out. App must clear local data " +
+        "and show the login screen even without a network connection."
+    )
+    public void offlineSignOutNavigatesToLogin() throws InterruptedException, IOException {
         log.info("Running TS-009-05");
 
+        Thread.sleep(3000); 
         AndroidDriver android = (AndroidDriver) DriverManager.getDriver();
-
-        log.info("Disabling network (wifi + data)");
-        disableNetwork(android);
-
+        Thread.sleep(5000); 
+        enableAirPlaneMode(android);
+        log.info("Network disabled");
+        Thread.sleep(5000); 
         try {
             accountPage.tapSignOutButton();
-
+            Thread.sleep(5000);
             Assert.assertTrue(
                     accountPage.isSignOutDialogDisplayed(),
-                    "Sign Out dialog must appear even when offline"
+                    "TS-009-05: Sign Out dialog must appear even when offline"
             );
 
             PhoneLoginPage loginPage = accountPage.confirmSignOut();
 
             Assert.assertTrue(
                     loginPage.isDisplayed(),
-                    "Login screen should appear after offline sign out — local data must be cleared"
+                    "TS-009-05: login screen should appear after offline sign out"
             );
+            log.info("TS-009-05 PASSED");
         } finally {
-            log.info("Re-enabling network");
-            enableNetwork(android);
+            disableAirPlaneMode(android);        
+            log.info("Network re-enabled");
         }
     }
 
-    // ── Private helpers ──────────────────────────────────────────────────────
-
-    /**
-     * Performs a full login using the staging OTP flow.
-     * Called once in @BeforeClass and by @BeforeMethod when a test signs out.
-     */
-    private void loginToApp() {
-        log.info("Performing login with phone: {}", config.testPhoneValid());
-
-        PhoneLoginPage loginPage = new PhoneLoginPage();
-        loginPage.enterPhoneNumber(config.testPhoneValid());
-        loginPage.tapSendCode();
-
-        OtpVerificationPage otpPage = new OtpVerificationPage();
-        otpPage.isStagingOtpDialogDisplayed();
-
-        String otpText = otpPage.getStagingOtpDialogText();
-        String otp     = otpText.replace("Staging OTP: ", "").trim();
-        log.info("Using staging OTP: {}", otp);
-
-        otpPage.dismissStagingOtpDialog();
-        otpPage.enterOtp(otp);
-
-        Assert.assertTrue(homePage.isDisplayed(), "Home screen should appear after successful login");
-        log.info("Login successful");
-    }
-
-    private void disableNetwork(AndroidDriver android) {
-        android.executeScript("mobile:shell", Map.of(
-                "command", "svc",
-                "args", Arrays.asList("wifi", "disable")));
-        android.executeScript("mobile:shell", Map.of(
-                "command", "svc",
-                "args", Arrays.asList("data", "disable")));
-    }
-
-    private void enableNetwork(AndroidDriver android) {
-        android.executeScript("mobile:shell", Map.of(
-                "command", "svc",
-                "args", Arrays.asList("wifi", "enable")));
-        android.executeScript("mobile:shell", Map.of(
-                "command", "svc",
-                "args", Arrays.asList("data", "enable")));
-    }
 }

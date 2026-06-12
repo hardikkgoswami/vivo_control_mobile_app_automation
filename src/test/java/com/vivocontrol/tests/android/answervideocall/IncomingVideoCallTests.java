@@ -3,11 +3,9 @@ package com.vivocontrol.tests.android.answervideocall;
 import com.vivocontrol.base.BaseTest;
 import com.vivocontrol.base.ChromeDriverManager;
 import com.vivocontrol.base.DriverManager;
-import com.vivocontrol.config.ConfigReader;
 import com.vivocontrol.pages.android.HomePage;
 import com.vivocontrol.pages.android.IncomingCallNotificationPage;
 import com.vivocontrol.pages.android.IncomingVideoCallPage;
-import com.vivocontrol.pages.android.OtpVerificationPage;
 import com.vivocontrol.pages.android.PhoneLoginPage;
 import com.vivocontrol.pages.web.DoorPanelPage;
 
@@ -15,7 +13,6 @@ import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
 import io.qameta.allure.*;
-import org.aeonbits.owner.ConfigFactory;
 import org.testng.Assert;
 import org.testng.ITestResult;
 import org.testng.annotations.AfterClass;
@@ -51,8 +48,6 @@ import org.testng.annotations.Test;
 @Epic("Vivo Control Android")
 @Feature("US-004 — Incoming Video Call: Answer & Hang Up")
 public class IncomingVideoCallTests extends BaseTest {
-
-    private static final ConfigReader config = ConfigFactory.create(ConfigReader.class);
 
     private HomePage                     homePage;
     private IncomingCallNotificationPage notificationPage;
@@ -260,24 +255,4 @@ public class IncomingVideoCallTests extends BaseTest {
         log.info("Full flow PASSED — TS-004-01 → TS-004-02 → TS-004-05 → TS-004-06 → TS-004-07 → TS-004-08 → TS-004-03 → TS-004-04 all verified");
     }
 
-    // ── Private helpers ──────────────────────────────────────────────────────
-
-    private void loginToApp() {
-        log.info("Logging in with phone: {}", config.testPhoneValid());
-
-        PhoneLoginPage loginPage = new PhoneLoginPage();
-        loginPage.enterPhoneNumber(config.testPhoneValid());
-        loginPage.tapSendCode();
-
-        OtpVerificationPage otpPage = new OtpVerificationPage();
-        otpPage.isStagingOtpDialogDisplayed();
-
-        String otp = otpPage.getStagingOtpDialogText().replace("Staging OTP: ", "").trim();
-        log.info("Using staging OTP: {}", otp);
-        otpPage.dismissStagingOtpDialog();
-        otpPage.enterOtp(otp);
-
-        Assert.assertTrue(homePage.isDisplayed(), "Home screen should appear after login");
-        log.info("Login successful");
-    }
 }
