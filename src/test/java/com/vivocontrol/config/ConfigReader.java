@@ -57,6 +57,22 @@ public interface ConfigReader extends Config {
     @DefaultValue("")
     String iosUdid();
 
+    @Key("ios.xcode.org.id")
+    @DefaultValue("")
+    String iosXcodeOrgId();
+
+    @Key("ios.xcode.signing.id")
+    @DefaultValue("Apple Development")
+    String iosXcodeSigningId();
+
+    @Key("ios.wda.bundle.id")
+    @DefaultValue("")
+    String iosWdaBundleId();
+
+    @Key("ios.wda.url")
+    @DefaultValue("")
+    String iosWdaUrl();
+
     // ── Timeouts ─────────────────────────────────────────────────────────────
 
     @Key("implicit.wait")

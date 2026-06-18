@@ -89,6 +89,17 @@ public class DriverManager {
         if (config.iosUdid() != null && !config.iosUdid().isEmpty()) {
             options.setUdid(config.iosUdid());
         }
+        if (config.iosXcodeOrgId() != null && !config.iosXcodeOrgId().isEmpty()) {
+            options.setCapability("appium:xcodeOrgId", config.iosXcodeOrgId());
+            options.setCapability("appium:xcodeSigningId", config.iosXcodeSigningId());
+        }
+        if (config.iosWdaBundleId() != null && !config.iosWdaBundleId().isEmpty()) {
+            options.setCapability("appium:updatedWDABundleId", config.iosWdaBundleId());
+        }
+        options.setCapability("appium:usePrebuiltWDA", true);
+        if (config.iosWdaUrl() != null && !config.iosWdaUrl().isEmpty()) {
+            options.setCapability("appium:webDriverAgentUrl", config.iosWdaUrl());
+        }
         return new IOSDriver(
                 AppiumClientConfig.defaultConfig().baseUrl(new URL(config.appiumServerUrl())),
                 options
@@ -142,9 +153,14 @@ public class DriverManager {
         if (platform.equals("ios")) {
             IOSDriver ios = (IOSDriver) driverThread.get();
             ios.terminateApp(config.iosBundleId());
-            ios.executeScript("mobile: clearApp", Map.of("bundleId", config.iosBundleId()));
+            // mobile: clearApp is simulator-only; on real devices just relaunch
+            if (config.iosUdid() == null || config.iosUdid().isEmpty()) {
+                ios.executeScript("mobile: clearApp", Map.of("bundleId", config.iosBundleId()));
+                log.info("App reset — data cleared and relaunched (iOS simulator).");
+            } else {
+                log.info("App reset — relaunched without data clear (iOS real device).");
+            }
             ios.activateApp(config.iosBundleId());
-            log.info("App reset — data cleared and relaunched (iOS).");
         } else {
             AndroidDriver android = (AndroidDriver) driverThread.get();
             android.terminateApp(config.appPackage());
