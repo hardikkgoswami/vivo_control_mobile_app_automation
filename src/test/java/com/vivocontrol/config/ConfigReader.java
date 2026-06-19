@@ -97,4 +97,9 @@ public interface ConfigReader extends Config {
 
     @Key("screenshot.on.failure")
     boolean screenshotOnFailure();
+
+    // ── Web / Door Panel ─────────────────────────────────────────────────────
+
+    @Key("panel.url")
+    String panelUrl();
 }

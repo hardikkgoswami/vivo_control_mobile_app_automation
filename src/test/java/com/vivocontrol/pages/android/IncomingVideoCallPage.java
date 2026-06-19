@@ -1,14 +1,19 @@
 package com.vivocontrol.pages.android;
 
 import com.vivocontrol.base.DriverManager;
+import io.appium.java_client.android.AndroidDriver;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.PointerInput;
+import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * IncomingVideoCallPage — Android
@@ -28,18 +33,24 @@ public class IncomingVideoCallPage {
 
     // ── Active call screen locators (confirmed from Appium Inspector) ────────
     private final By fullCallLayout  = By.id("com.vivotenant:id/layoutFullCall");
-    private final By remoteVideoView = By.id("com.vivotenant:id/callerVideoView");
+    private final By remoteVideoView = By.id("com.vivotenant:id/liveKitCallerVideoView");
     private final By hangUpButton    = By.id("com.vivotenant:id/callEnd");
     private final By callerName      = By.id("com.vivotenant:id/tvCallerName");
     private final By callTimer       = By.id("com.vivotenant:id/tvCallerCallTime");
 
-    // ── In-call control button locators (confirm IDs via Appium Inspector) ───
+    // ── In-call control button locators (confirmed from Appium Inspector) ────
     // Note: app does not reflect enabled/disabled state via attributes — same
     // ID and attribute values are present regardless of toggle state.
-    private final By muteButton     = By.id("com.vivotenant:id/callMute");
-    private final By cameraButton   = By.id("com.vivotenant:id/callCamera");
-    private final By speakerButton  = By.id("com.vivotenant:id/callSpeaker");
-    private final By localVideoView = By.id("com.vivotenant:id/localVideoView");
+    private final By cameraButton      = By.id("com.vivotenant:id/ivCameraIcon");
+    private final By videoToggleButton = By.id("com.vivotenant:id/ivVideoIcon");
+    private final By muteButton        = By.id("com.vivotenant:id/ivMicIcon");
+    private final By speakerButton     = By.id("com.vivotenant:id/speakerIcon");
+    private final By localVideoView    = By.id("com.vivotenant:id/cvLocalPreview");
+
+    // ── Slide-to-open locators (door unlock gesture on active call screen) ───
+    private final By slideToOpenLayout = By.id("com.vivotenant:id/layoutSlideToAnswer");
+    private final By slideLockIcon     = By.id("com.vivotenant:id/ivLockIcon");
+    private final By slideGrayLock     = By.id("com.vivotenant:id/ivGrayLock");
 
     // ── Actions ──────────────────────────────────────────────────────────────
 
@@ -113,9 +124,27 @@ public class IncomingVideoCallPage {
         }
     }
 
-    // ── TS-004-06: Camera toggle ──────────────────────────────────────────────
+    // ── TS-004-06: Video toggle ───────────────────────────────────────────────
 
-    @Step("TS-004-06: Tap camera button to disable local video, then tap again to re-enable")
+    @Step("TS-004-06: Tap video button to disable outgoing video, then tap again to re-enable")
+    public boolean tapVideoToggle() {
+        try {
+            WebDriverWait wait = new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(10));
+            wait.until(ExpectedConditions.elementToBeClickable(videoToggleButton)).click();
+            log.info("Video tapped — outgoing video track disabled");
+            try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
+            wait.until(ExpectedConditions.elementToBeClickable(videoToggleButton)).click();
+            log.info("Video tapped again — outgoing video track re-enabled");
+            return true;
+        } catch (Exception e) {
+            log.warn("Video toggle failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    // ── TS-004-07: Camera toggle ──────────────────────────────────────────────
+
+    @Step("TS-004-07: Tap camera button to disable local video, then tap again to re-enable")
     public boolean tapCameraToggle() {
         try {
             WebDriverWait wait = new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(10));
@@ -190,6 +219,59 @@ public class IncomingVideoCallPage {
         }
     }
 
+    // ── TS-004-11 / TS-004-12: Slide-to-open gesture ─────────────────────────
+
+    @Step("Check if Slide-to-open element is visible on active call screen")
+    public boolean isSlideToOpenVisible() {
+        try {
+            return DriverManager.getDriver().findElement(slideToOpenLayout).isDisplayed();
+        } catch (Exception e) {
+            log.warn("Slide-to-open layout not found: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    @Step("Perform slide gesture at {percentage}% of total distance (0.0–1.0)")
+    public boolean performSlideGesture(double percentage) {
+        try {
+            WebElement lockIcon = DriverManager.getDriver().findElement(slideLockIcon);
+            WebElement grayLock = DriverManager.getDriver().findElement(slideGrayLock);
+
+            int startX = lockIcon.getLocation().getX() + lockIcon.getSize().getWidth() / 2;
+            int startY = lockIcon.getLocation().getY() + lockIcon.getSize().getHeight() / 2;
+            int targetX = grayLock.getLocation().getX() + grayLock.getSize().getWidth() / 2;
+            int endX = startX + (int) ((targetX - startX) * percentage);
+
+            PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+            Sequence swipe = new Sequence(finger, 1);
+            swipe.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), startX, startY));
+            swipe.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+            // Slow movement (~800 ms) to simulate a deliberate human gesture
+            swipe.addAction(finger.createPointerMove(Duration.ofMillis(800), PointerInput.Origin.viewport(), endX, startY));
+            swipe.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+            ((AndroidDriver) DriverManager.getDriver()).perform(List.of(swipe));
+
+            log.info("Slide gesture performed at {}% — start x={} end x={}", (int) (percentage * 100), startX, endX);
+            return true;
+        } catch (Exception e) {
+            log.warn("Slide gesture failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    @Step("Wait up to 5 s for Slide-to-open to be dismissed (action triggered by full slide)")
+    public boolean isSlideActionTriggered() {
+        try {
+            new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(5))
+                    .until(ExpectedConditions.invisibilityOfElementLocated(slideToOpenLayout));
+            log.info("Slide-to-open dismissed — door unlock action triggered");
+            return true;
+        } catch (Exception e) {
+            log.warn("Slide-to-open still visible after full slide — action may not have fired");
+            return false;
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
 
     @Step("Tap hang-up button to end the active call")
@@ -211,6 +293,27 @@ public class IncomingVideoCallPage {
             return true;
         } catch (Exception e) {
             log.warn("Call screen still visible after hang-up");
+            return false;
+        }
+    }
+
+    // ── TS-004-13: Permission failure toast ───────────────────────────────────
+
+    private static final String CALL_FAILED_TOAST_TEXT =
+            "Call failed: Record audio permissions are required to create an audio track.";
+
+    private final By callFailedToast = By.xpath(
+            "//android.widget.Toast[@text='" + CALL_FAILED_TOAST_TEXT + "']");
+
+    @Step("Wait up to 10 s for 'Call failed: Record audio permissions' toast to appear")
+    public boolean isCallFailedToastDisplayed() {
+        try {
+            new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(10))
+                    .until(ExpectedConditions.presenceOfElementLocated(callFailedToast));
+            log.info("Call failed toast detected: '{}'", CALL_FAILED_TOAST_TEXT);
+            return true;
+        } catch (Exception e) {
+            log.warn("Call failed toast not detected within 10 s");
             return false;
         }
     }

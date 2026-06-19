@@ -47,6 +47,18 @@ public class HomePage {
         return displayed;
     }
 
+    @Step("Wait up to {timeoutSec} s for Home screen to appear")
+    public boolean isDisplayed(int timeoutSec) {
+        try {
+            WaitUtil.waitForVisible(homeNavigatorHost, timeoutSec);
+            log.info("Home screen appeared within {} s", timeoutSec);
+            return true;
+        } catch (Exception e) {
+            log.warn("Home screen not visible within {} s", timeoutSec);
+            return false;
+        }
+    }
+
     @Step("Get welcome text")
     public String getWelcomeText() {
         return WaitUtil.waitForVisible(welcomeText).getText();

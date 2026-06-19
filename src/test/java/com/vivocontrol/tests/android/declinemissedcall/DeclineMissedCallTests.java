@@ -72,9 +72,14 @@ public class DeclineMissedCallTests extends BaseTest {
     @AfterClass(alwaysRun = true)
     @Override
     public void tearDown() {
-        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.HOME));
-        ChromeDriverManager.quitChromeDriver();
-        super.tearDown();
+        try {
+            ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.HOME));
+        } catch (Exception e) {
+            log.warn("tearDown — could not press HOME (Appium session may have ended): {}", e.getMessage());
+        } finally {
+            ChromeDriverManager.quitChromeDriver();
+            super.tearDown();
+        }
     }
 
     // ── Tests ────────────────────────────────────────────────────────────────

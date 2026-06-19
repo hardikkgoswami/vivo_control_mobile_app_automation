@@ -44,6 +44,9 @@ public class IncomingCallNotificationPage {
     private final By lockScreenCallerName   = By.id("com.vivotenant:id/tvCallerName");
     private final By lockScreenCallSubtitle = By.id("com.vivotenant:id/tvCallSubtitle");
     private final By lockScreenBtnDecline   = By.id("com.vivotenant:id/btnDecline");
+    // btnAnswer resource-id assumed symmetric with btnDecline — verify via Appium Inspector on a live locked call
+    private final By lockScreenBtnAnswerVideo    = By.id("com.vivotenant:id/btnAnswerVideo");
+    private final By lockScreenBtnAnswerAudio    = By.id("com.vivotenant:id/btnAnswerAudio");
 
     // Missed call notification — sent by server when notificationType='missed_call'
     // Text must be confirmed via Appium Inspector once the app delivers the notification
@@ -207,6 +210,16 @@ public class IncomingCallNotificationPage {
             log.warn("Could not read lock screen call subtitle: {}", e.getMessage());
             return false;
         }
+    }
+
+    @Step("Tap Video Answer on full-screen lock screen call UI to accept the video call")
+    public void tapLockScreenVideoAnswer() {
+        log.info("Tapping Video Answer button on lock screen call UI");
+        DriverManager.drainLogcat();
+        new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(10))
+                .until(ExpectedConditions.elementToBeClickable(lockScreenBtnAnswerVideo))
+                .click();
+        log.info("Video Answer tapped — video call screen should launch above lock screen");
     }
 
     @Step("Tap Decline on full-screen lock screen call UI to dismiss call")

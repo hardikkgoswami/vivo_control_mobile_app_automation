@@ -1,7 +1,9 @@
 package com.vivocontrol.pages.web;
 
 import com.vivocontrol.base.ChromeDriverManager;
+import com.vivocontrol.config.ConfigReader;
 import io.qameta.allure.Step;
+import org.aeonbits.owner.ConfigFactory;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.NoSuchElementException;
@@ -33,7 +35,7 @@ public class DoorPanelPage {
     private final WebDriver     driver;
     private final WebDriverWait wait;
 
-    private static final String PANEL_URL = "https://staging.vivocontrol.com/q/d/BPZNLiAPg6jxtHSttBfGXhDu";
+    private static final String PANEL_URL = ConfigFactory.create(ConfigReader.class).panelUrl();
 
     // ── Locators ─────────────────────────────────────────────────────────────
     // Strategy: find the ancestor container that holds "Hardik Goswami" or "Unit 1",
@@ -47,6 +49,12 @@ public class DoorPanelPage {
 
     // Cancel button shown on the door panel after a call is initiated
     private final By cancelCallButton = By.xpath("//button[contains(normalize-space(), 'Cancel')]");
+
+    // "End Call" button shown on the door panel during an active call (class: call-hangup-btn)
+    private final By endCallButton = By.cssSelector("button.call-hangup-btn");
+
+    // "Access Granted!" overlay — shown after resident completes the Slide-to-open gesture
+    private final By accessGrantedHeading = By.cssSelector("h2.vap-title");
 
     public DoorPanelPage() {
         this.driver = ChromeDriverManager.getChromeDriver();
@@ -92,6 +100,13 @@ public class DoorPanelPage {
         log.info("Cancel button clicked — server will send cancel_call / hangup FCM to device");
     }
 
+    @Step("Click End Call button on door panel to hang up the active call")
+    public void clickEndCallButton() {
+        log.info("Waiting for End Call button on door panel");
+        wait.until(ExpectedConditions.elementToBeClickable(endCallButton)).click();
+        log.info("End Call button clicked");
+    }
+
     // ── Assertions / Getters ─────────────────────────────────────────────────
 
     @Step("Check if door panel page is loaded (resident section visible)")
@@ -104,14 +119,28 @@ public class DoorPanelPage {
         }
     }
 
-    @Step("Wait up to 15 s for panel call screen to close after hang-up (Cancel button disappears)")
+    @Step("Wait up to 10 s for 'Access Granted!' overlay to appear and verify heading text")
+    public boolean isAccessGrantedDisplayed() {
+        try {
+            WebElement heading = new WebDriverWait(driver, Duration.ofSeconds(10))
+                    .until(ExpectedConditions.visibilityOfElementLocated(accessGrantedHeading));
+            String text = heading.getText();
+            log.info("Access Granted overlay heading text: '{}'", text);
+            return "Access Granted!".equals(text);
+        } catch (Exception e) {
+            log.warn("'Access Granted!' overlay not visible within 10 s");
+            return false;
+        }
+    }
+
+    @Step("Wait up to 15 s for panel call screen to close after hang-up (End Call button disappears)")
     public boolean isCallEndedOnPanel() {
         try {
-            wait.until(ExpectedConditions.invisibilityOfElementLocated(cancelCallButton));
-            log.info("Panel call screen closed — Cancel button no longer visible");
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(endCallButton));
+            log.info("Panel call screen closed — End Call button no longer visible");
             return true;
         } catch (Exception e) {
-            log.warn("Panel call screen still showing Cancel button after hang-up");
+            log.warn("Panel call screen still showing End Call button after hang-up");
             return false;
         }
     }
