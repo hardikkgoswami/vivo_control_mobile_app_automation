@@ -390,44 +390,44 @@ public class IncomingVideoCallTests extends BaseTest {
         AdbUtil.revokePermission("android.permission.CAMERA");
         AdbUtil.revokePermission("android.permission.RECORD_AUDIO");
 
-        // Restart so the app launches without the previously-granted permissions
-        DriverManager.terminateApp();
-        DriverManager.activateApp();
-
-        // ── Step 1: Verify permission dialog appears at app startup ───────────
-        Assert.assertTrue(
-            permissionDialog.isPermissionDialogDisplayed(15),
-            "TS-004-13 Step 1 failed: camera permission dialog not shown at startup after " +
-            "revoking permissions — verify XPath '//android.widget.Button[@text=\"Don't allow\"]' " +
-            "via Appium Inspector on a live denied-permission launch"
-        );
-        log.info("TS-004-13 Step 1 PASSED — Permission dialog shown at startup: '{}'",
-                permissionDialog.getPermissionMessageText());
-
-        // Deny the first OS permission dialog (camera or mic)
-        permissionDialog.tapDontAllow();
-        log.info("TS-004-13 — First OS permission dialog denied");
-
-        // A second OS permission dialog may appear immediately after (camera → mic or vice versa)
-        if (permissionDialog.isAnotherDialogPresent()) {
-            log.info("TS-004-13 — Second OS permission dialog appeared — denying");
-            permissionDialog.tapDontAllow();
-        }
-
-        // App shows its own warning: "If you reject permission, you can not use this service"
-        // Tap CANCEL to dismiss and return to Home screen
-        if (permissionDialog.isAppPermissionWarningDisplayed(5)) {
-            log.info("TS-004-13 — App permission warning dialog appeared — tapping CANCEL");
-            permissionDialog.tapCancelOnPermissionWarning();
-        }
-
-        // Ensure app reached Home screen (or log in if session expired)
-        if (!homePage.isDisplayed()) {
-            loginToApp();
-        }
-        log.info("TS-004-13 — App running without camera/mic permissions; Home screen visible");
-
         try {
+            // Restart so the app launches without the previously-granted permissions
+            DriverManager.terminateApp();
+            DriverManager.activateApp();
+
+            // ── Step 1: Verify permission dialog appears at app startup ───────────
+            Assert.assertTrue(
+                permissionDialog.isPermissionDialogDisplayed(15),
+                "TS-004-13 Step 1 failed: camera permission dialog not shown at startup after " +
+                "revoking permissions — verify XPath '//android.widget.Button[@text=\"Don't allow\"]' " +
+                "via Appium Inspector on a live denied-permission launch"
+            );
+            log.info("TS-004-13 Step 1 PASSED — Permission dialog shown at startup: '{}'",
+                    permissionDialog.getPermissionMessageText());
+
+            // Deny the first OS permission dialog (camera or mic)
+            permissionDialog.tapDontAllow();
+            log.info("TS-004-13 — First OS permission dialog denied");
+
+            // A second OS permission dialog may appear immediately after (camera → mic or vice versa)
+            if (permissionDialog.isAnotherDialogPresent()) {
+                log.info("TS-004-13 — Second OS permission dialog appeared — denying");
+                permissionDialog.tapDontAllow();
+            }
+
+            // App shows its own warning: "If you reject permission, you can not use this service"
+            // Tap CANCEL to dismiss and return to Home screen
+            if (permissionDialog.isAppPermissionWarningDisplayed(5)) {
+                log.info("TS-004-13 — App permission warning dialog appeared — tapping CANCEL");
+                permissionDialog.tapCancelOnPermissionWarning();
+            }
+
+            // Ensure app reached Home screen (or log in if session expired)
+            if (!homePage.isDisplayed()) {
+                loginToApp();
+            }
+            log.info("TS-004-13 — App running without camera/mic permissions; Home screen visible");
+
             // ── Step 1: Trigger call and answer via notification ───────────────
             doorPanel.open();
             Assert.assertTrue(
@@ -533,56 +533,60 @@ public class IncomingVideoCallTests extends BaseTest {
         notificationPage.lockScreen();
         log.info("Step 1 (TS-004-14) — Device screen locked");
 
-        // ── Step 2 [TS-004-14]: Trigger call from door panel ──────────────────
-        log.info("Step 2 (TS-004-14) — Triggering incoming call from staging door panel");
-        doorPanel.open();
-        Assert.assertTrue(
-            doorPanel.isLoaded(),
-            "Step 2 (TS-004-14) failed: door panel did not load — Unit 100 / Hardik Goswami section not found"
-        );
-        doorPanel.clickCallButton();
-        log.info("Step 2 (TS-004-14) — Call triggered; FCM push en route to locked device");
+        try {
+            // ── Step 2 [TS-004-14]: Trigger call from door panel ──────────────────
+            log.info("Step 2 (TS-004-14) — Triggering incoming call from staging door panel");
+            doorPanel.open();
+            Assert.assertTrue(
+                doorPanel.isLoaded(),
+                "Step 2 (TS-004-14) failed: door panel did not load — Unit 100 / Hardik Goswami section not found"
+            );
+            doorPanel.clickCallButton();
+            log.info("Step 2 (TS-004-14) — Call triggered; FCM push en route to locked device");
 
-        // ── Step 3 [TS-004-14]: Verify full-screen call UI appears on lock screen
-        try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
-        log.info("Step 3 (TS-004-14) — Verifying full-screen call UI appeared on lock screen");
-        Assert.assertTrue(
-            notificationPage.isLockScreenCallUiDisplayed(),
-            "Step 3 (TS-004-14) failed: full-screen call UI not visible within 30 s — " +
-            "screen did not wake up or ActivityCallRequest was not launched over lock screen"
-        );
-        Assert.assertTrue(
-            notificationPage.isLockScreenCallerNameCorrect(),
-            "Step 3 (TS-004-14) failed: caller name is not 'Visitor' on lock screen call UI"
-        );
-        Assert.assertTrue(
-            notificationPage.isLockScreenCallSubtitleCorrect(),
-            "Step 3 (TS-004-14) failed: call subtitle is not 'Incoming Video Call' on lock screen call UI"
-        );
-        log.info("Step 3 (TS-004-14) PASSED — lock screen call UI showing 'Visitor / Incoming Video Call'");
+            // ── Step 3 [TS-004-14]: Verify full-screen call UI appears on lock screen
+            try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
+            log.info("Step 3 (TS-004-14) — Verifying full-screen call UI appeared on lock screen");
+            Assert.assertTrue(
+                notificationPage.isLockScreenCallUiDisplayed(),
+                "Step 3 (TS-004-14) failed: full-screen call UI not visible within 30 s — " +
+                "screen did not wake up or ActivityCallRequest was not launched over lock screen"
+            );
+            Assert.assertTrue(
+                notificationPage.isLockScreenCallerNameCorrect(),
+                "Step 3 (TS-004-14) failed: caller name is not 'Visitor' on lock screen call UI"
+            );
+            Assert.assertTrue(
+                notificationPage.isLockScreenCallSubtitleCorrect(),
+                "Step 3 (TS-004-14) failed: call subtitle is not 'Incoming Video Call' on lock screen call UI"
+            );
+            log.info("Step 3 (TS-004-14) PASSED — lock screen call UI showing 'Visitor / Incoming Video Call'");
 
-        // ── Step 4 [TS-004-14]: Tap Video Answer on lock screen ───────────────
-        log.info("Step 4 (TS-004-14) — Tapping Video Answer button on lock screen call UI");
-        notificationPage.tapLockScreenVideoAnswer();
-        log.info("Step 4 (TS-004-14) — Video Answer tapped; waiting for video call screen");
+            // ── Step 4 [TS-004-14]: Tap Video Answer on lock screen ───────────────
+            log.info("Step 4 (TS-004-14) — Tapping Video Answer button on lock screen call UI");
+            notificationPage.tapLockScreenVideoAnswer();
+            log.info("Step 4 (TS-004-14) — Video Answer tapped; waiting for video call screen");
 
-        // ── Step 5 [TS-004-14]: Verify video call screen visible above lock screen
-        Assert.assertTrue(
-            videoCallPage.isVideoCallScreenDisplayed(),
-            "Step 5 (TS-004-14) failed: active video call screen (layoutFullCall) not visible within 20 s " +
-            "above the lock screen — the app may require device unlock before launching the call UI"
-        );
-        log.info("Step 5 (TS-004-14) PASSED — video call screen is visible above lock screen");
+            // ── Step 5 [TS-004-14]: Verify video call screen visible above lock screen
+            Assert.assertTrue(
+                videoCallPage.isVideoCallScreenDisplayed(),
+                "Step 5 (TS-004-14) failed: active video call screen (layoutFullCall) not visible within 20 s " +
+                "above the lock screen — the app may require device unlock before launching the call UI"
+            );
+            log.info("Step 5 (TS-004-14) PASSED — video call screen is visible above lock screen");
 
-        // ── Teardown: hang up and unlock device ───────────────────────────────
-        log.info("Teardown — Hanging up call");
-        videoCallPage.tapHangUp();
-        ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.POWER));
-        ((AndroidDriver) DriverManager.getDriver()).unlockDevice();
-        log.info("Teardown — Screen woken up and device unlocked");
+        } finally {
+            // Best-effort cleanup: hang up any active call, wake screen, and unlock
+            log.info("Teardown (TS-004-14) — best-effort hang-up and device unlock");
+            try { videoCallPage.tapHangUp(); } catch (Exception ignored) {}
+            try { doorPanel.clickEndCallButton(); } catch (Exception ignored) {}
+            ((AndroidDriver) DriverManager.getDriver()).pressKey(new KeyEvent(AndroidKey.POWER));
+            ((AndroidDriver) DriverManager.getDriver()).unlockDevice();
+            log.info("Teardown (TS-004-14) — screen woken up and device unlocked");
+        }
 
         log.info("TS-004-14 PASSED — video call screen confirmed visible above lock screen");
-        
+
     }
 
 }
