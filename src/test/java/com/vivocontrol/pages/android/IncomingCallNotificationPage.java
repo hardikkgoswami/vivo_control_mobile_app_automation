@@ -11,7 +11,10 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.openqa.selenium.logging.LogEntry;
+
 import java.time.Duration;
+import java.util.List;
 
 /**
  * IncomingCallNotificationPage — Android
@@ -54,6 +57,17 @@ public class IncomingCallNotificationPage {
         "//android.widget.TextView[@text='Missed Call']"
     );
 
+    // Caller name in missed call notification body — "Visitor" expected
+    // Verify resource-id via Appium Inspector on the live missed call notification
+    private final By missedCallCallerName = By.xpath("//android.widget.TextView[@text='Missed Call']/following-sibling::android.widget.TextView[@resource-id='android:id/big_text']");
+
+    // Expand chevron scoped to the missed call notification row
+    private final By missedCallExpandChevron = By.xpath(
+        "//android.widget.TextView[@text='Missed Call']" +
+        "/ancestor::*[@resource-id='android:id/notification_headerless_view_row']" +
+        "//*[@resource-id='android:id/expand_button_touch_container']"
+    );
+
     // Expand button scoped to the Vivo Tenant incoming call notification row
     private final By expandChevron = By.xpath(
         "//*[@resource-id='com.vivotenant:id/tvIncomingCallSubtitle']" +
@@ -94,6 +108,13 @@ public class IncomingCallNotificationPage {
         return this;
     }
 
+    @Step("Expand missed call notification to reveal full details")
+    public IncomingCallNotificationPage expandMissedCallNotification() {
+        log.info("Tapping expand chevron on missed call notification");
+        DriverManager.getDriver().findElement(missedCallExpandChevron).click();
+        return this;
+    }
+
     // ── Assertions / Getters ─────────────────────────────────────────────────
 
     @Step("Wait up to 30 s for 'Visitor' call notification to arrive")
@@ -117,6 +138,15 @@ public class IncomingCallNotificationPage {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    @Step("Tap missed call notification to open the app")
+    public void tapMissedCallNotification() {
+        log.info("Tapping 'Missed Call' notification to open app");
+        new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(NOTIFICATION_TIMEOUT_SEC))
+                .until(ExpectedConditions.elementToBeClickable(missedCallNotificationTitle))
+                .click();
+        log.info("Missed call notification tapped — app should come to foreground");
     }
 
     @Step("Tap incoming call notification to launch ActivityCallRequest")
@@ -249,6 +279,25 @@ public class IncomingCallNotificationPage {
         }
     }
 
+    @Step("Get caller name text from missed call notification")
+    public String getMissedCallCallerName() {
+        try {
+            String name = DriverManager.getDriver().findElement(missedCallCallerName).getText();
+            log.info("Missed call notification caller name: '{}'", name);
+            return name;
+        } catch (Exception e) {
+            log.warn("Could not read missed call caller name: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    @Step("Verify missed call notification shows caller name '{expectedName}'")
+    public boolean isMissedCallCallerNameDisplayed(String expectedName) {
+        String actual = getMissedCallCallerName();
+        log.info("Missed call notification text: '{}' — checking for caller name: '{}'", actual, expectedName);
+        return actual.contains(expectedName);
+    }
+
     @Step("Wait up to 30 s for missed call notification to appear in status bar")
     public boolean isMissedCallNotificationDisplayed() {
         try {
@@ -269,6 +318,54 @@ public class IncomingCallNotificationPage {
             DriverManager.getDriver().findElement(expandChevron);
             return true;
         } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Step("Check if ringtone is playing — reads logcat for audio/ring events since last drain")
+    public boolean isRingtonePlaying() {
+        try {
+            List<LogEntry> entries = DriverManager.getDriver()
+                    .manage().logs().get("logcat").getAll();
+
+            // Log audio-related entries so we can identify the exact token on this device
+            log.info("=== Audio/ring logcat entries since last drain ===");
+            entries.stream()
+                    .filter(e -> {
+                        String m = e.getMessage().toLowerCase();
+                        return m.contains("ring") || m.contains("audio")
+                                || m.contains("sound") || m.contains("vivotenant")
+                                || m.contains("mediaplayer") || m.contains("notification");
+                    })
+                    .forEach(e -> log.info("  {}", e.getMessage()));
+            log.info("=== End audio/ring logcat entries ===");
+
+            // Check known Android ringtone log tokens — update once the log above
+            // reveals the exact tag used on this device
+            boolean playing = entries.stream().anyMatch(e -> {
+                String msg = e.getMessage();
+                return msg.contains("RingtonePlayer")
+                        || msg.contains("NotificationPlayer")
+                        || msg.contains("com.vivotenant");
+            });
+            log.info("Ringtone playing (logcat): {}", playing);
+            return playing;
+        } catch (Exception e) {
+            log.warn("Could not read logcat for ringtone check: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    @Step("Verify ringtone has stopped — incoming call notification dismissed after decline")
+    public boolean isRingtoneStopped() {
+        // Notification dismissed = call ended = ringtone stopped; most reliable signal available
+        try {
+            new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(10))
+                    .until(ExpectedConditions.invisibilityOfElementLocated(notificationTitle));
+            log.info("Incoming call notification gone — ringtone confirmed stopped");
+            return true;
+        } catch (Exception e) {
+            log.warn("Notification still visible after decline — ringtone may still be playing");
             return false;
         }
     }

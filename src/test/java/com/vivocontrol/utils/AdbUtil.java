@@ -32,6 +32,45 @@ public class AdbUtil {
         runShell("pm", "grant", APP_PACKAGE, permission);
     }
 
+    // ── App data ──────────────────────────────────────────────────────────────
+
+    /** Clears all app data including Keychain tokens — simulates an expired/logged-out session. */
+    public static void clearAppData() {
+        log.info("Clearing all app data for {}", APP_PACKAGE);
+        runShell("pm", "clear", APP_PACKAGE);
+    }
+
+    // ── Activity launch ───────────────────────────────────────────────────────
+
+    /**
+     * Launches the app's MainActivity via ADB with door zone intent extras.
+     * The app uses a single-activity architecture (/.ui.MainActivity handles all navigation).
+     * Used by TS-007-05 (lock screen) and TS-007-09 (unauthenticated redirect) to simulate
+     * a shortcut tap that normally opens the unlock flow directly.
+     *
+     * @param zoneId   the door zone ID passed as an intent extra
+     * @param zoneName the human-readable door name passed as an intent extra
+     */
+    public static void launchUnlockActivity(String zoneId, String zoneName) {
+        log.info("Launching MainActivity via ADB with unlock intent — zoneId={} zoneName={}", zoneId, zoneName);
+        runShell("am", "start",
+                "-n", APP_PACKAGE + "/.ui.MainActivity",
+                "--es", "zoneId", zoneId,
+                "--es", "zoneName", zoneName);
+    }
+
+    // ── Connectivity ──────────────────────────────────────────────────────────
+
+    public static void enableAirplaneMode() {
+        log.info("Enabling airplane mode via ADB");
+        runShell("cmd", "connectivity", "airplane-mode", "enable");
+    }
+
+    public static void disableAirplaneMode() {
+        log.info("Disabling airplane mode via ADB");
+        runShell("cmd", "connectivity", "airplane-mode", "disable");
+    }
+
     // ── Internal ──────────────────────────────────────────────────────────────
 
     private static void runShell(String... shellArgs) {

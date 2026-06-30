@@ -57,4 +57,11 @@
         </classes>
     </test>
 
+    <!-- ── P1: Door Unlock via App Shortcut — slide gesture + logcat / overlay checks ── -->
+    <test name="US-007 Door Unlock Shortcut Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.doorunlockshortcut.DoorUnlockShortcutTests"/>
+        </classes>
+    </test>
+
 </suite>
