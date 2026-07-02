@@ -11,10 +11,9 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.openqa.selenium.logging.LogEntry;
-
+import java.io.IOException;
 import java.time.Duration;
-import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * IncomingCallNotificationPage — Android
@@ -322,36 +321,30 @@ public class IncomingCallNotificationPage {
         }
     }
 
-    @Step("Check if ringtone is playing — reads logcat for audio/ring events since last drain")
+    @Step("Check if ringtone is playing — parses dumpsys audio for active STREAM_RING")
     public boolean isRingtonePlaying() {
         try {
-            List<LogEntry> entries = DriverManager.getDriver()
-                    .manage().logs().get("logcat").getAll();
+            AndroidDriver android = (AndroidDriver) DriverManager.getDriver();
+            String udid = (String) android.getCapabilities().getCapability("appium:deviceUDID");
 
-            // Log audio-related entries so we can identify the exact token on this device
-            log.info("=== Audio/ring logcat entries since last drain ===");
-            entries.stream()
-                    .filter(e -> {
-                        String m = e.getMessage().toLowerCase();
-                        return m.contains("ring") || m.contains("audio")
-                                || m.contains("sound") || m.contains("vivotenant")
-                                || m.contains("mediaplayer") || m.contains("notification");
-                    })
-                    .forEach(e -> log.info("  {}", e.getMessage()));
-            log.info("=== End audio/ring logcat entries ===");
+            String[] cmd = {"adb", "-s", udid, "shell", "dumpsys", "audio"};
+            Process process = Runtime.getRuntime().exec(cmd);
+            String output = new String(process.getInputStream().readAllBytes());
+            process.waitFor(5, TimeUnit.SECONDS);
 
-            // Check known Android ringtone log tokens — update once the log above
-            // reveals the exact tag used on this device
-            boolean playing = entries.stream().anyMatch(e -> {
-                String msg = e.getMessage();
-                return msg.contains("RingtonePlayer")
-                        || msg.contains("NotificationPlayer")
-                        || msg.contains("com.vivotenant");
-            });
-            log.info("Ringtone playing (logcat): {}", playing);
-            return playing;
-        } catch (Exception e) {
-            log.warn("Could not read logcat for ringtone check: {}", e.getMessage());
+            // Android AudioService reports ring stream state in dumpsys audio in one of:
+            //   "STREAM_RING: true"            — isStreamActive section (API 26+)
+            //   "isStreamActive(2)=true"       — STREAM_RING = AudioManager.STREAM_RING = 2
+            //   "USAGE_NOTIFICATION_RINGTONE"  — present in Active Audio Playback Configurations
+            //                                    only when a ringtone player is actually running
+            boolean ringActive = output.contains("STREAM_RING: true")
+                    || output.contains("isStreamActive(2)=true")
+                    || output.contains("USAGE_NOTIFICATION_RINGTONE");
+
+            log.info("STREAM_RING active (dumpsys audio): {}", ringActive);
+            return ringActive;
+        } catch (IOException | InterruptedException e) {
+            log.warn("Could not check STREAM_RING via dumpsys audio: {}", e.getMessage());
             return false;
         }
     }

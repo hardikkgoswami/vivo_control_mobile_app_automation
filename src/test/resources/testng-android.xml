@@ -29,6 +29,13 @@
         </classes>
     </test>
 
+    <!-- ── P0/P1: Token Refresh — ADB-assisted session clearing; requires debuggable (staging) build ── -->
+    <test name="US-008 Token Refresh Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.tokenrefresh.TokenRefreshTests"/>
+        </classes>
+    </test>
+
     <!-- ── P0: Sign Out tests — login once, sign out scenarios only ── -->
     <test name="US-009 Sign Out Tests">
         <classes>
@@ -54,6 +61,13 @@
     <test name="US-004 Incoming Video Call Tests">
         <classes>
             <class name="com.vivocontrol.tests.android.answervideocall.IncomingVideoCallTests"/>
+        </classes>
+    </test>
+
+    <!-- ── P1: Door Zone Unlock — requires Chrome + Appium running together ── -->
+    <test name="US-006 Door Zone Unlock Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.doorzoneunlock.DoorZoneUnlockTests"/>
         </classes>
     </test>
 
