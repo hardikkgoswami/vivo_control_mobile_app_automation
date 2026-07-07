@@ -11,8 +11,6 @@ import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
 import io.qameta.allure.*;
 
-import java.io.IOException;
-
 import org.testng.Assert;
 import org.testng.ITestResult;
 import org.testng.annotations.AfterClass;
@@ -32,10 +30,16 @@ import org.testng.annotations.Test;
  * Account screen. Tests can run individually or as a suite in any order.
  *
  * Covers:
- *   TS-009-01 — Sign out dialog content verified + login screen appears
+ *   TS-009-01 — Sign out dialog content verified + login screen appears after confirm
  *   TS-009-02 — Tokens cleared — app relaunch lands on login (not home)
  *   TS-009-03 — Back stack cleared — back nav stays on login screen
  *   TS-009-05 — Offline sign out still navigates to login screen
+ *
+ * Out of scope for UI automation:
+ *   TS-009-04 — unregisterDevice API call cannot be intercepted via Appium/UiAutomator2;
+ *               verify at the backend/API level (FCM token deregistration).
+ *   TS-009-06 — WebView cookie store cannot be read via Appium on a real device;
+ *               verify with an instrumented test (Espresso + CookieManager).
  */
 @Epic("Vivo Control Android")
 @Feature("US-009 — Sign Out")
@@ -88,8 +92,11 @@ public class SignOutTests extends BaseTest {
     @Story("US-009 Sign Out")
     @Severity(SeverityLevel.BLOCKER)
     @Description(
-        "Tap Sign Out, verify confirmation dialog title and message, confirm sign out, " +
-        "assert login screen appears."
+        "Tap Sign Out on the Account screen. " +
+        "Verify the confirmation dialog appears with the correct title ('Sign Out') and message. " +
+        "Confirm sign out and assert the Phone Login screen appears. " +
+        "NOTE: The signOut API call itself is not verifiable via Appium — " +
+        "navigation to the login screen is the observable proof that sign-out completed."
     )
     public void signOutNavigatesToLoginScreen() {
         log.info("Running TS-009-01");
@@ -127,8 +134,11 @@ public class SignOutTests extends BaseTest {
     @Story("US-009 Sign Out")
     @Severity(SeverityLevel.BLOCKER)
     @Description(
-        "Sign out, then terminate and relaunch the app without clearing data. " +
-        "App must open to the login screen — proving tokens were cleared on sign out."
+        "Sign out, then terminate and relaunch the app without clearing app data. " +
+        "The app must open to the Phone Login screen, not the Home screen. " +
+        "This is the UI-level proxy for SharedPreferences token clearing — " +
+        "Appium cannot read SharedPreferences directly, but if the relaunch lands on the " +
+        "login screen the auth tokens must have been removed during sign out."
     )
     public void tokensAreClearedAfterSignOut() throws InterruptedException {
         log.info("Running TS-009-02");
@@ -195,7 +205,7 @@ public class SignOutTests extends BaseTest {
         "Disable Wi-Fi and mobile data, then sign out. App must clear local data " +
         "and show the login screen even without a network connection."
     )
-    public void offlineSignOutNavigatesToLogin() throws InterruptedException, IOException {
+    public void offlineSignOutNavigatesToLogin() throws InterruptedException {
         log.info("Running TS-009-05");
 
         Thread.sleep(3000); 

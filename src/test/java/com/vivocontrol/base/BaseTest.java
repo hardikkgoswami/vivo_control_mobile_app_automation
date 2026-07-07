@@ -17,9 +17,8 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
 
 /**
  * BaseTest
@@ -77,24 +76,18 @@ public class BaseTest {
         log.info("Login successful");
     }
 
-    protected void enableAirPlaneMode(AndroidDriver android) throws IOException, InterruptedException {
-        String udid = (String) android.getCapabilities().getCapability("appium:deviceUDID");
-        runAdbShell(udid, "cmd", "connectivity", "airplane-mode", "enable");
+    protected void enableAirPlaneMode(AndroidDriver android) {
+        android.executeScript("mobile: setConnectivity", Map.of(
+            "wifi", false, "data", false, "airplaneMode", true
+        ));
         log.info("Airplane mode enabled");
     }
 
-    protected void disableAirPlaneMode(AndroidDriver android) throws IOException, InterruptedException {
-        String udid = (String) android.getCapabilities().getCapability("appium:deviceUDID");
-        runAdbShell(udid, "cmd", "connectivity", "airplane-mode", "disable");
+    protected void disableAirPlaneMode(AndroidDriver android) {
+        android.executeScript("mobile: setConnectivity", Map.of(
+            "wifi", true, "data", true, "airplaneMode", false
+        ));
         log.info("Airplane mode disabled");
-    }
-
-    private void runAdbShell(String serial, String... shellArgs) throws IOException, InterruptedException {
-        String[] cmd = new String[shellArgs.length + 4];
-        cmd[0] = "adb"; cmd[1] = "-s"; cmd[2] = serial; cmd[3] = "shell";
-        System.arraycopy(shellArgs, 0, cmd, 4, shellArgs.length);
-        Process process = Runtime.getRuntime().exec(cmd);
-        process.waitFor(5, TimeUnit.SECONDS);
     }
 
     @AfterClass

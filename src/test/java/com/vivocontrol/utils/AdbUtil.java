@@ -5,13 +5,16 @@ import io.appium.java_client.android.AndroidDriver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * AdbUtil
  *
- * Thin wrapper around ProcessBuilder-based ADB shell commands.
- * Follows the same pattern as ActivityCallRequestPage for host-side ADB calls.
- * All methods are no-ops (logged warnings) if the ADB command fails, so tests
- * that use this utility fail gracefully rather than blowing up in setup/teardown.
+ * Wraps device-level operations using Appium mobile commands instead of raw ADB shell.
+ * All methods route through the Appium server so they work identically on local devices
+ * and cloud device farms (BrowserStack, LambdaTest) — no direct ADB access required.
  */
 public class AdbUtil {
 
@@ -24,68 +27,67 @@ public class AdbUtil {
 
     public static void revokePermission(String permission) {
         log.info("Revoking {} for {}", permission, APP_PACKAGE);
-        runShell("pm", "revoke", APP_PACKAGE, permission);
+        driver().executeScript("mobile: changePermissions", Map.of(
+            "action", "revoke",
+            "appPackage", APP_PACKAGE,
+            "permissions", List.of(permission)
+        ));
     }
 
     public static void grantPermission(String permission) {
         log.info("Granting {} for {}", permission, APP_PACKAGE);
-        runShell("pm", "grant", APP_PACKAGE, permission);
+        driver().executeScript("mobile: changePermissions", Map.of(
+            "action", "grant",
+            "appPackage", APP_PACKAGE,
+            "permissions", List.of(permission)
+        ));
     }
 
     // ── App data ──────────────────────────────────────────────────────────────
 
-    /** Clears all app data including Keychain tokens — simulates an expired/logged-out session. */
+    /** Clears all app data including WebView session and cookies — simulates a logged-out state. */
     public static void clearAppData() {
         log.info("Clearing all app data for {}", APP_PACKAGE);
-        runShell("pm", "clear", APP_PACKAGE);
+        driver().executeScript("mobile: clearApp", Map.of("appId", APP_PACKAGE));
     }
 
     // ── Activity launch ───────────────────────────────────────────────────────
 
     /**
-     * Launches the app's MainActivity via ADB with door zone intent extras.
-     * The app uses a single-activity architecture (/.ui.MainActivity handles all navigation).
-     * Used by TS-007-05 (lock screen) and TS-007-09 (unauthenticated redirect) to simulate
-     * a shortcut tap that normally opens the unlock flow directly.
-     *
-     * @param zoneId   the door zone ID passed as an intent extra
-     * @param zoneName the human-readable door name passed as an intent extra
+     * Launches MainActivity with door zone intent extras via Appium mobile: startActivity.
+     * Used by TS-007-05 and TS-007-09 to simulate a shortcut tap that opens the unlock flow.
      */
     public static void launchUnlockActivity(String zoneId, String zoneName) {
-        log.info("Launching MainActivity via ADB with unlock intent — zoneId={} zoneName={}", zoneId, zoneName);
-        runShell("am", "start",
-                "-n", APP_PACKAGE + "/.ui.MainActivity",
-                "--es", "zoneId", zoneId,
-                "--es", "zoneName", zoneName);
+        log.info("Launching MainActivity with unlock intent — zoneId={} zoneName={}", zoneId, zoneName);
+        Map<String, Object> args = new HashMap<>();
+        args.put("component", APP_PACKAGE + "/.ui.MainActivity");
+        args.put("e", Map.of("zoneId", zoneId, "zoneName", zoneName));
+        driver().executeScript("mobile: startActivity", args);
     }
 
     // ── Connectivity ──────────────────────────────────────────────────────────
 
     public static void enableAirplaneMode() {
-        log.info("Enabling airplane mode via ADB");
-        runShell("cmd", "connectivity", "airplane-mode", "enable");
+        log.info("Enabling airplane mode");
+        driver().executeScript("mobile: setConnectivity", Map.of(
+            "wifi", false,
+            "data", false,
+            "airplaneMode", true
+        ));
     }
 
     public static void disableAirplaneMode() {
-        log.info("Disabling airplane mode via ADB");
-        runShell("cmd", "connectivity", "airplane-mode", "disable");
+        log.info("Disabling airplane mode");
+        driver().executeScript("mobile: setConnectivity", Map.of(
+            "wifi", true,
+            "data", true,
+            "airplaneMode", false
+        ));
     }
 
     // ── Internal ──────────────────────────────────────────────────────────────
 
-    private static void runShell(String... shellArgs) {
-        try {
-            String udid = (String) ((AndroidDriver) DriverManager.getDriver())
-                    .getCapabilities().getCapability("appium:deviceUDID");
-
-            String[] cmd = new String[shellArgs.length + 4];
-            cmd[0] = "adb"; cmd[1] = "-s"; cmd[2] = udid; cmd[3] = "shell";
-            System.arraycopy(shellArgs, 0, cmd, 4, shellArgs.length);
-
-            Process process = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            process.waitFor();
-        } catch (Exception e) {
-            log.warn("ADB shell command failed: {}", e.getMessage());
-        }
+    private static AndroidDriver driver() {
+        return (AndroidDriver) DriverManager.getDriver();
     }
 }
