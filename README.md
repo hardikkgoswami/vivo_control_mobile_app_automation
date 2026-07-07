@@ -1,6 +1,6 @@
 # Vivo Control — Mobile UI Automation Framework
 
-Built with: Java 11 · Appium 9 · UiAutomator2 / XCUITest · TestNG · Allure Reports
+Built with: Java 11 · Appium 9 · UiAutomator2 / XCUITest · TestNG · REST Assured · Allure Reports
 
 ---
 
@@ -24,7 +24,10 @@ vivocontrol-mobile-automation/
 │   │   │   ├── AccountPage.java
 │   │   │   ├── ActivityCallRequestPage.java
 │   │   │   ├── IncomingCallNotificationPage.java
-│   │   │   └── IncomingVideoCallPage.java
+│   │   │   ├── IncomingVideoCallPage.java
+│   │   │   ├── DoorShortcutPage.java            # Home screen "Slide to Open" shortcut (US-007)
+│   │   │   ├── DoorUnlockInCallPage.java        # In-call Unlock Door control (US-006)
+│   │   │   └── PermissionDialogPage.java        # OS runtime permission dialogs
 │   │   ├── ios/                                 # iOS page objects (IOSDriver)
 │   │   │   ├── PhoneLoginPage.java
 │   │   │   ├── PhoneLoginOtpPage.java
@@ -43,18 +46,31 @@ vivocontrol-mobile-automation/
 │   │   │   │   └── IncomingVideoCallTests.java
 │   │   │   ├── declinemissedcall/
 │   │   │   │   └── DeclineMissedCallTests.java
+│   │   │   ├── doorzoneunlock/
+│   │   │   │   └── DoorZoneUnlockTests.java     # US-006 — in-call door unlock
+│   │   │   ├── doorunlockshortcut/
+│   │   │   │   └── DoorUnlockShortcutTests.java # US-007 — home screen slide-to-open shortcut
+│   │   │   ├── tokenrefresh/
+│   │   │   │   └── TokenRefreshTests.java       # US-008 — UI-observable token refresh outcomes
 │   │   │   └── signout/
 │   │   │       └── SignOutTests.java
+│   │   ├── api/                                 # Pure REST API tests — no device/Appium needed
+│   │   │   └── TokenRefreshApiTests.java        # US-008 — REST Assured against staging auth endpoints
 │   │   └── ios/                                 # iOS test classes
 │   │       └── auth/
 │   │           └── PhoneNumberLoginWithOtpTests.java
 │   └── utils/
 │       ├── WaitUtil.java                        # Centralised explicit wait helpers
-│       └── ScreenshotUtil.java                  # Screenshot capture for Allure
+│       ├── ScreenshotUtil.java                  # Screenshot capture for Allure
+│       └── AdbUtil.java                         # Device-level operations via Appium mobile: commands
+│                                                 # (permissions, airplane mode, activity launch, app data
+│                                                 #  clear) — no raw `adb shell` calls, so tests run
+│                                                 #  unmodified on cloud device farms (BrowserStack/LambdaTest)
 ├── src/test/resources/
 │   ├── config.properties                        # All config — platform, device, app, timeouts
-│   ├── testng-android.xml                       # Android TestNG suite
-│   └── testng-ios.xml                           # iOS TestNG suite
+│   ├── testng-android.xml                       # Main Android TestNG suite
+│   ├── testng-ios.xml                           # iOS TestNG suite
+│   └── testng-refreshtoken.xml                  # US-008 Token Refresh — API + Android UI suite
 └── pom.xml
 ```
 
@@ -78,7 +94,14 @@ vivocontrol-mobile-automation/
 - Device connected over USB and trusted on the Mac
 - WDA running and accessible at the configured `ios.wda.url`
 
-### 3. Update config.properties
+### 3. Prerequisites — API tests (US-008 Token Refresh)
+
+- No device or Appium server needed — `TokenRefreshApiTests` hits the staging REST API directly
+  via REST Assured
+- Update the `PHONE_NUMBER` constant in `TokenRefreshApiTests.java` to a valid staging test number
+  before running
+
+### 4. Update config.properties
 
 Open `src/test/resources/config.properties` and update for your environment:
 
@@ -120,11 +143,17 @@ mvn test -Dplatform=android
 mvn test -Dplatform=ios
 ```
 
+### US-008 Token Refresh (API + Android UI suite)
+```bash
+mvn test -Dplatform=refreshtoken
+```
+
 ### Run a specific test class
 ```bash
 mvn test -Dplatform=android -Dtest=SmokeTest
 mvn test -Dplatform=android -Dtest=PhoneLoginUITests
 mvn test -Dplatform=ios -Dtest=PhoneNumberLoginWithOtpTests
+mvn test -Dtest=TokenRefreshApiTests   # API-only, no -Dplatform / device needed
 ```
 
 ### Run a single test method
@@ -150,7 +179,7 @@ mvn allure:serve
 ### US-001 — Phone Number Login
 
 | Test ID     | Description                                                   | Class                |
-|-------------|---------------------------------------------------------------|----------------------|
+|-------------|-----------------------------------------------------------------|----------------------|
 | AC-001-A    | Valid phone number entry navigates to OTP screen, OTP sent    | PhoneLoginUITests    |
 | TS-001-01   | Valid 10-digit phone number enables the Continue button        | PhoneLoginUITests    |
 | TS-001-02   | Empty phone number keeps Continue disabled                     | PhoneLoginUITests    |
@@ -158,26 +187,26 @@ mvn allure:serve
 | TS-001-04   | Switching country truncates phone number to new max length     | PhoneLoginUITests    |
 | TS-001-05   | Selecting country updates prefix display                       | PhoneLoginUITests    |
 | TS-001-06   | Keyboard shown automatically on screen open                    | PhoneLoginUITests    |
-| TS-001-07   | Keyboard dismissed on outside tap                              | PhoneLoginUITests    |
-| TS-001-08   | Whitespace-only number rejected, Continue stays disabled       | PhoneLoginUITests    |
+| TS-001-07   | Keyboard dismissed on outside tap                               | PhoneLoginUITests    |
+| TS-001-08   | Whitespace-only number rejected, Continue stays disabled        | PhoneLoginUITests    |
 
 ### US-002 — OTP Verification
 
 | Test ID     | Description                                                   | Class              |
-|-------------|---------------------------------------------------------------|--------------------|
-| TS-002-01   | Correct OTP authenticates user and navigates to home          | OtpScreenUITests   |
-| TS-002-02   | Incorrect OTP shows error label, screen stays visible         | OtpScreenUITests   |
-| TS-002-03   | Resend button disabled during 60-second cooldown              | OtpScreenUITests   |
-| TS-002-04   | Resend button enabled after cooldown, new OTP sent            | OtpScreenUITests   |
-| TS-002-06   | Network error shown when offline during verification          | OtpScreenUITests   |
-| TS-002-07   | OTP field auto-focuses on screen open                         | OtpScreenUITests   |
-| TS-002-08   | Keyboard dismissed on outside tap (OTP screen)                | OtpScreenUITests   |
-| TS-002-09   | Verify disabled for OTP shorter than 6 digits                 | OtpScreenUITests   |
+|-------------|-----------------------------------------------------------------|--------------------|
+| TS-002-01   | Correct OTP authenticates user and navigates to home           | OtpScreenUITests   |
+| TS-002-02   | Incorrect OTP shows error label, screen stays visible          | OtpScreenUITests   |
+| TS-002-03   | Resend button disabled during 60-second cooldown                | OtpScreenUITests   |
+| TS-002-04   | Resend button enabled after cooldown, new OTP sent               | OtpScreenUITests   |
+| TS-002-06   | Network error shown when offline during verification            | OtpScreenUITests   |
+| TS-002-07   | OTP field auto-focuses on screen open                            | OtpScreenUITests   |
+| TS-002-08   | Keyboard dismissed on outside tap (OTP screen)                  | OtpScreenUITests   |
+| TS-002-09   | Verify disabled for OTP shorter than 6 digits                    | OtpScreenUITests   |
 
 ### US-003 — Incoming Call
 
 | Test ID     | Description                                                         | Class                |
-|-------------|---------------------------------------------------------------------|----------------------|
+|-------------|-----------------------------------------------------------------------|----------------------|
 | TC-003-01   | Incoming call notification received when visitor triggers door panel | IncomingCallTests    |
 | TC-003-02   | cancel_call / hangup notification dismisses incoming call UI         | IncomingCallTests    |
 | TC-003-03   | Missed call notification appears in status bar when not answered     | IncomingCallTests    |
@@ -185,24 +214,72 @@ mvn allure:serve
 
 ### US-004 — Answer Video Call
 
-| Test ID                         | Description                              | Class                    |
-|---------------------------------|------------------------------------------|--------------------------|
-| TS-004-01 through TS-004-08     | Full incoming video call E2E flow        | IncomingVideoCallTests   |
+| Test ID     | Description                                                                  | Class                  |
+|-------------|---------------------------------------------------------------------------------|------------------------|
+| TS-004-01→08 | Full incoming video call flow (ring → answer → in-call UI → hang up)         | IncomingVideoCallTests |
+| TS-004-11   | Slide-to-open gesture at ≥80% triggers door unlock action                    | IncomingVideoCallTests |
+| TS-004-12   | Slide-to-open gesture below 80% snaps back without triggering action         | IncomingVideoCallTests |
+| TS-004-13   | Permission denied — camera/mic dialog appears when answering a video call    | IncomingVideoCallTests |
+| TS-004-14   | Video call screen visible above lock screen after answering from lock screen | IncomingVideoCallTests |
 
 ### US-005 — Decline / Missed Call
 
 | Test ID     | Description                                                            | Class                    |
-|-------------|------------------------------------------------------------------------|--------------------------|
+|-------------|---------------------------------------------------------------------------|--------------------------|
 | TS-005-01   | Decline incoming call — notification dismissed, ActivityCallRequest removed | DeclineMissedCallTests |
+| TS-005-02   | Missed call notification shown with caller name                        | DeclineMissedCallTests   |
+| TS-005-04   | Ringtone stops on decline                                                | DeclineMissedCallTests   |
+| TS-005-06   | Tapping missed call notification opens the app                          | DeclineMissedCallTests   |
+
+### US-006 — Door Zone Unlock (In-Call)
+
+| Test ID           | Description                                                                        | Class                |
+|--------------------|---------------------------------------------------------------------------------------|-----------------------|
+| TS-006-01 → 02     | Full slide unlocks door, calls triggerZone API, shows Access Granted on door panel   | DoorZoneUnlockTests   |
+| TS-006-05          | Unlock does not end or interrupt the active video call                              | DoorZoneUnlockTests   |
+
+### US-007 — Door Unlock Shortcut (Home Screen)
+
+| Test ID     | Description                                                                | Class                    |
+|-------------|--------------------------------------------------------------------------------|--------------------------|
+| TS-007-01   | Slide shortcut dispatches door unlock API call                                | DoorUnlockShortcutTests |
+| TS-007-02   | Success overlay shows correct door name after slide unlock                    | DoorUnlockShortcutTests |
+| TS-007-03   | Success overlay auto-dismisses within ~3 seconds                              | DoorUnlockShortcutTests |
+| TS-007-05   | Lock screen shows unlock overlay without requiring keyguard dismiss           | DoorUnlockShortcutTests |
+| TS-007-08   | API failure (airplane mode) shows error overlay on the shortcut screen        | DoorUnlockShortcutTests |
+| TS-007-09   | Unauthenticated user is redirected to login screen when shortcut is tapped    | DoorUnlockShortcutTests |
+
+### US-008 — Token Refresh
+
+Run standalone via `mvn test -Dplatform=refreshtoken` — see `testng-refreshtoken.xml`.
+
+| Test ID       | Description                                                     | Layer / Class            |
+|---------------|---------------------------------------------------------------------|---------------------------|
+| TS-008-01     | 401 response triggers token refresh and retries original request | API — TokenRefreshApiTests |
+| TS-008-02     | Expired refresh token clears session and redirects to login      | Android UI — TokenRefreshTests |
+| TS-008-04     | Background refresh failure leads to sign-out on next launch      | Android UI — TokenRefreshTests |
+| TS-008-06     | Refreshed access_token is different from the previous one        | API — TokenRefreshApiTests |
+
+**Not automatable via Appium/UI (documented in `TokenRefreshTests.java`, not implemented):**
+- TS-008-03 — Background worker stores refreshed tokens — needs internal SharedPreferences/Room
+  inspection; recommend an Android Instrumentation Test with WorkManagerTestInitHelper + Mockito
+- TS-008-05 — Concurrent 401s produce only one refresh request — needs OkHttp interceptor
+  inspection; recommend a unit test with OkHttp MockWebServer
 
 ### US-009 — Sign Out
 
 | Test ID     | Description                                                        | Class          |
-|-------------|--------------------------------------------------------------------|----------------|
+|-------------|-----------------------------------------------------------------------|----------------|
 | TS-009-01   | Sign out dialog verified, login screen appears after confirming    | SignOutTests   |
 | TS-009-02   | App relaunched after sign out lands on login screen, not home      | SignOutTests   |
-| TS-009-03   | Back navigation after sign out stays on login screen               | SignOutTests   |
+| TS-009-03   | Back navigation after sign out stays on login screen                | SignOutTests   |
 | TS-009-05   | Sign out while offline still clears session and navigates to login | SignOutTests   |
+
+**Not automatable via Appium/UI (documented in `SignOutTests.java`, not implemented):**
+- TS-009-04 — unregisterDevice API call cannot be intercepted via Appium/UiAutomator2; verify at
+  the backend/API level (FCM token deregistration)
+- TS-009-06 — WebView cookie store cannot be read via Appium on a real device; verify with an
+  instrumented test (Espresso + CookieManager)
 
 ---
 
@@ -211,7 +288,7 @@ mvn allure:serve
 Locators verified from live device XML (Appium Inspector on iPhone XR, iOS 18.6).
 
 | Test ID       | Description                                                        | Status   |
-|---------------|--------------------------------------------------------------------|----------|
+|---------------|-------------------------------------------------------------------------|----------|
 | TS-001-01     | Valid phone + staging OTP -> home screen (E2E)                     | Ready    |
 | TS-001-02     | Wrong OTP -> inline error message, OTP screen stays visible        | Ready    |
 | TS-001-03     | Empty OTP -> Verify button disabled, no API call possible          | Ready    |
