@@ -166,7 +166,7 @@ public class TokenRefreshTests extends BaseTest {
         Thread.sleep(2000);
         android.activateApp(config.appPackage());
 
-        Assert.assertTrue(  
+        Assert.assertTrue(
                 new PhoneLoginPage().isDisplayed(10),
                 "TS-008-04: login screen must appear on next launch after background refresh failure"
         );

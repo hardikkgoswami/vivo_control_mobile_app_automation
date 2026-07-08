@@ -61,7 +61,10 @@ public class AdbUtil {
         log.info("Launching MainActivity with unlock intent — zoneId={} zoneName={}", zoneId, zoneName);
         Map<String, Object> args = new HashMap<>();
         args.put("component", APP_PACKAGE + "/.ui.MainActivity");
-        args.put("e", Map.of("zoneId", zoneId, "zoneName", zoneName));
+        args.put("extras", List.of(
+            List.of("s", "zoneId", zoneId),
+            List.of("s", "zoneName", zoneName)
+        ));
         driver().executeScript("mobile: startActivity", args);
     }
 

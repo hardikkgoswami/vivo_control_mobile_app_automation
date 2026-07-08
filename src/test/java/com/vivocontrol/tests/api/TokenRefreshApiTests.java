@@ -56,6 +56,14 @@ public class TokenRefreshApiTests {
     private String accessToken;
     private String refreshToken;
 
+    /**
+     * Auth response bodies contain OTPs and access/refresh tokens in plaintext —
+     * never log or assert with the raw body, only status code and length.
+     */
+    private static String safeSummary(Response response) {
+        return "status=" + response.statusCode() + ", bodyLength=" + response.asString().length() + " chars";
+    }
+
     // ── Setup ────────────────────────────────────────────────────────────────
 
     @BeforeClass(alwaysRun = true)
@@ -91,13 +99,13 @@ public class TokenRefreshApiTests {
                 .statusCode(200)
                 .extract().response();
 
-        log.info("OTP request response: {}", otpResponse.asString());
+        log.info("OTP request response: {}", safeSummary(otpResponse));
 
         // Step 2: submit OTP
         // Staging response: { "success": true, "expires_in": 600, "otp_code": "123456" }
         String otp = otpResponse.jsonPath().getString("otp_code");
         Assert.assertNotNull(otp,
-            "Setup failed: 'otp_code' not returned in staging response - body: " + otpResponse.asString());
+            "Setup failed: 'otp_code' not returned in staging response - " + safeSummary(otpResponse));
 
         log.info("Step 2 — Submitting OTP: {}", otp);
         Map<String, String> verifyBody = new HashMap<>();
@@ -113,7 +121,7 @@ public class TokenRefreshApiTests {
                 .statusCode(200)
                 .extract().response();
 
-        log.info("Verify response: {}", tokenResponse.asString());
+        log.info("Verify response: {}", safeSummary(tokenResponse));
 
         // Verify response shape:
         // { "success": true, "data": { "token": "...", "refresh_token": "...", ... } }
@@ -121,9 +129,9 @@ public class TokenRefreshApiTests {
         refreshToken = tokenResponse.jsonPath().getString("data.refresh_token");
 
         Assert.assertNotNull(accessToken,
-            "Setup failed: 'data.token' not found in verify response - body: " + tokenResponse.asString());
+            "Setup failed: 'data.token' not found in verify response - " + safeSummary(tokenResponse));
         Assert.assertNotNull(refreshToken,
-            "Setup failed: 'data.refresh_token' not found in verify response - body: " + tokenResponse.asString());
+            "Setup failed: 'data.refresh_token' not found in verify response - " + safeSummary(tokenResponse));
 
         log.info("Tokens obtained — accessToken length: {}, refreshToken length: {}",
                 accessToken.length(), refreshToken.length());
@@ -156,10 +164,10 @@ public class TokenRefreshApiTests {
                 .then()
                 .extract().response();
 
-        log.info("Step 1 response: {}", unauthorizedResponse.statusCode());
+        log.info("Step 1 response: {}", safeSummary(unauthorizedResponse));
         Assert.assertEquals(unauthorizedResponse.statusCode(), 401,
-            "TS-008-01 Step 1 failed: expected HTTP 401 for invalid Bearer token, " +
-            "got: " + unauthorizedResponse.statusCode() + " - body: " + unauthorizedResponse.asString());
+            "TS-008-01 Step 1 failed: expected HTTP 401 for invalid Bearer token, got: " +
+            safeSummary(unauthorizedResponse));
         log.info("TS-008-01 Step 1 PASSED — server returned 401 for invalid token");
 
         // Step 2: refresh token to obtain a new access_token
@@ -175,7 +183,7 @@ public class TokenRefreshApiTests {
                 .then()
                 .extract().response();
 
-        log.info("Step 2 response: {} - {}", refreshResponse.statusCode(), refreshResponse.asString());
+        log.info("Step 2 response: {}", safeSummary(refreshResponse));
         Assert.assertEquals(refreshResponse.statusCode(), 200,
             "TS-008-01 Step 2 failed: refresh endpoint should return 200, " +
             "got: " + refreshResponse.statusCode());
@@ -199,10 +207,10 @@ public class TokenRefreshApiTests {
                 .then()
                 .extract().response();
 
-        log.info("Step 3 response: {} - {}", retryResponse.statusCode(), retryResponse.asString());
+        log.info("Step 3 response: {}", safeSummary(retryResponse));
         Assert.assertEquals(retryResponse.statusCode(), 200,
-            "TS-008-01 Step 3 failed: retry with new access_token should return 200, " +
-            "got: " + retryResponse.statusCode() + " - body: " + retryResponse.asString());
+            "TS-008-01 Step 3 failed: retry with new access_token should return 200, got: " +
+            safeSummary(retryResponse));
         log.info("TS-008-01 PASSED — 401 triggered refresh; retry with new token succeeded (HTTP 200)");
     }
 
@@ -233,8 +241,7 @@ public class TokenRefreshApiTests {
                 .then()
                 .extract().response();
 
-        log.info("Response status: {}", response.statusCode());
-        log.info("Response body: {}", response.asString());
+        log.info("Refresh response: {}", safeSummary(response));
 
         Assert.assertEquals(response.statusCode(), 200,
             "TS-008-06 Step 1 failed: expected HTTP 200 - got: " + response.statusCode());
