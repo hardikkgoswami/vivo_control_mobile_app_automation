@@ -21,13 +21,29 @@ import java.util.Map;
  *
  * Tests for US-008 — Token Refresh (Foreground & Background).
  *
- * Covered here (UI-observable outcomes via Appium):
- *   TS-008-02 — Expired refresh token clears session and redirects to login
- *   TS-008-04 — Background refresh failure leads to sign-out on next launch
+ * Covered here (UI-observable outcomes via Appium) — LOW-FIDELITY PROXY, see NOTE below:
+ *   TS-008-02 — No stored session redirects to login on next launch
+ *   TS-008-04 — Session wiped while backgrounded forces login on next cold start
  *
  * Covered at API layer (TokenRefreshApiTests.java — REST Assured, no device needed):
  *   TS-008-01 — 401 triggers token refresh and retries original request
  *   TS-008-06 — Refreshed access_token is different from the previous one
+ *
+ * NOTE on TS-008-02 / TS-008-04 fidelity: both tests use `mobile: clearApp` (see
+ * clearStoredTokens()) to wipe ALL app data — SharedPreferences, databases, WebView
+ * localStorage, and cookies — before relaunching. That proves the app enforces login
+ * when NO session data exists at all. It does NOT simulate an actual expired/rejected
+ * refresh token, and it does NOT simulate a background-refresh failure: in both cases
+ * the client's stored tokens are preserved in a real scenario, and it's the server
+ * rejecting a still-present refresh_token that must trigger the logout transition.
+ * A client that redirects correctly on empty storage could still be completely broken
+ * at handling a rejected refresh, and these two tests would not catch that.
+ * Recommended alternative: induce the actual refresh failure while preserving client
+ * state — either (a) a backend/test hook that revokes the specific refresh_token the
+ * device is holding, or (b) route the device through a controlled proxy that returns
+ * 401 only for POST /api/v1/auth/refresh_token — then assert the logout transition.
+ * Neither hook is confirmed to exist in this environment yet; until one does, these
+ * two tests stay as the documented lower-fidelity proxy.
  *
  * SKIPPED — not automatable at the Appium / UI layer:
  *
@@ -91,18 +107,18 @@ public class TokenRefreshTests extends BaseTest {
     // ── Automatable Tests ────────────────────────────────────────────────────
 
     @Test(priority = 0, groups = "tokenrefresh",
-          description = "TS-008-02: Expired refresh token clears session and redirects to login")
+          description = "TS-008-02 (proxy): No stored session redirects to login on next launch")
     @Story("US-008 Token Refresh")
     @Severity(SeverityLevel.BLOCKER)
     @Description(
-        "Simulate an expired refresh token by clearing stored SharedPreferences via ADB. " +
+        "LOW-FIDELITY PROXY — wipes all app data via mobile: clearApp rather than rejecting " +
+        "a still-present refresh_token server-side; see the class-level NOTE for why this is " +
+        "not equivalent to a genuinely expired refresh token. " +
         "Terminate and relaunch the app. The app must show PhoneLoginActivity — " +
-        "confirming it detected no valid session and redirected to login. " +
-        "NOTE: Direct HTTP 401 interception is not possible via Appium; clearing tokens via ADB " +
-        "is the UI-layer proxy for what the TokenAuthenticator does after a failed refresh."
+        "confirming it detected no valid session and redirected to login."
     )
-    public void expiredRefreshTokenRedirectsToLogin() throws InterruptedException {
-        log.info("Running TS-008-02");
+    public void noStoredSessionRedirectsToLogin() throws InterruptedException {
+        log.info("Running TS-008-02 (proxy — no stored session, not a genuine expired-token scenario)");
 
         AndroidDriver android = (AndroidDriver) DriverManager.getDriver();
 
@@ -111,7 +127,7 @@ public class TokenRefreshTests extends BaseTest {
                 "TS-008-02: precondition — user must be on Home screen before token clearing"
         );
 
-        log.info("TS-008-02: Simulating expired refresh token — clearing stored tokens via ADB");
+        log.info("TS-008-02: Wiping all app data via mobile: clearApp (proxy for 'no session')");
         clearStoredTokens(android);
 
         android.terminateApp(config.appPackage());
@@ -133,18 +149,19 @@ public class TokenRefreshTests extends BaseTest {
     // ────────────────────────────────────────────────────────────────────────
 
     @Test(priority = 1, groups = "tokenrefresh",
-          description = "TS-008-04: Background refresh failure leads to sign-out on next launch")
+          description = "TS-008-04 (proxy): Session wiped while backgrounded forces login on next cold start")
     @Story("US-008 Token Refresh")
     @Severity(SeverityLevel.CRITICAL)
     @Description(
-        "Background the app (HOME press), then simulate a background token-refresh failure " +
-        "by clearing stored SharedPreferences via ADB. Cold-kill and relaunch the app. " +
-        "The app must show PhoneLoginActivity on next launch — confirming that a failed " +
-        "background refresh resulted in session clearance, and the app enforces sign-out " +
-        "on the next cold start."
+        "LOW-FIDELITY PROXY — wipes all app data via mobile: clearApp while the app is " +
+        "backgrounded, rather than a real background-refresh failure (server rejecting a " +
+        "still-present refresh_token); see the class-level NOTE for why this is not equivalent. " +
+        "Background the app (HOME press), then wipe all app data. Cold-kill and relaunch the app. " +
+        "The app must show PhoneLoginActivity on next launch — confirming the app enforces " +
+        "sign-out on the next cold start when no session data exists."
     )
-    public void backgroundRefreshFailureSignsOutOnNextLaunch() throws InterruptedException {
-        log.info("Running TS-008-04");
+    public void sessionWipedInBackgroundForcesLoginOnNextLaunch() throws InterruptedException {
+        log.info("Running TS-008-04 (proxy — session wiped while backgrounded, not a genuine refresh failure)");
 
         AndroidDriver android = (AndroidDriver) DriverManager.getDriver();
 
@@ -157,7 +174,7 @@ public class TokenRefreshTests extends BaseTest {
         android.pressKey(new KeyEvent(AndroidKey.HOME));
         Thread.sleep(1500);
 
-        log.info("TS-008-04: Simulating background token-refresh failure — clearing stored tokens via ADB");
+        log.info("TS-008-04: Wiping all app data via mobile: clearApp while backgrounded (proxy)");
         clearStoredTokens(android);
         Thread.sleep(2000);
 

@@ -26,13 +26,22 @@ import static io.restassured.RestAssured.given;
  *             POST /api/v1/auth/phone/verify  → submit OTP → get access_token + refresh_token
  *             POST /api/v1/auth/refresh_token → exchange refresh_token → get new tokens
  *
- * Covers (server-side perspective):
- *   TS-008-01 — 401 triggers token refresh and retries original request
+ * Covers (server-side API contract only — see NOTE below):
+ *   TS-008-01 — server contract: invalid token -> 401, refresh -> new token, new token -> 200
  *   TS-008-06 — Refreshed access_token is different from the previous one
  *
  * Covered at Android UI layer (TokenRefreshTests.java):
  *   TS-008-02 — Expired refresh token clears session and redirects to login
  *   TS-008-05 — Background refresh failure signs out on next launch
+ *
+ * NOTE on TS-008-01: this test drives the 401 / refresh / retry steps manually via
+ * REST Assured. It does NOT exercise the app's own OkHttp interceptor / TokenAuthenticator,
+ * so it can pass even if the client's automatic 401-refresh-retry path is broken. It only
+ * proves the three server endpoints behave correctly in sequence. Verifying the app's actual
+ * automatic refresh/retry requires an instrumentation test against the client code (see the
+ * TS-008-05 "SKIPPED" note in TokenRefreshTests.java for the same gap and recommended approach
+ * — OkHttp MockWebServer against the app's TokenAuthenticator) — out of scope for this
+ * REST Assured API suite, which has no access to app source.
  *
  * NOTE: Update PHONE_NUMBER before running.
  *       Run with: mvn test -Dplatform=refreshtoken  or  mvn test -Dtest=TokenRefreshApiTests
@@ -140,19 +149,22 @@ public class TokenRefreshApiTests {
     // ── Tests ────────────────────────────────────────────────────────────────
 
     @Test(priority = 0, groups = "api-tokenrefresh",
-          description = "TS-008-01 (API): 401 response triggers token refresh and retries original request")
+          description = "TS-008-01 (API contract): server supports 401 -> refresh -> retry sequence")
     @Story("US-008 — Token Refresh")
     @Severity(SeverityLevel.BLOCKER)
     @Description(
+        "API CONTRACT TEST — drives the three server endpoints manually; does NOT exercise the " +
+        "app's own client-side auto-refresh (OkHttp interceptor / TokenAuthenticator). " +
+        "It can pass even if the app's automatic 401-refresh-retry logic is broken. " +
         "Step 1 — Call GET /api/v1/unit with a deliberately invalid Bearer token. " +
         "Expect HTTP 401 (unauthorized). " +
-        "Step 2 — Simulate token refresh: POST /api/v1/auth/refresh_token with the valid refresh_token. " +
+        "Step 2 — Call POST /api/v1/auth/refresh_token with the valid refresh_token. " +
         "Expect HTTP 200 and a new access_token in data.access_token. " +
         "Step 3 — Retry GET /api/v1/unit with the new access_token. " +
-        "Expect HTTP 200, confirming the refresh-and-retry cycle works end-to-end."
+        "Expect HTTP 200, confirming the server-side contract for this sequence."
     )
-    public void validRefreshTokenReturnsNewTokens() {
-        log.info("Running TS-008-01 (API) — simulate 401, refresh token, retry original request");
+    public void serverSupportsRefreshAndRetryContract() {
+        log.info("Running TS-008-01 (API contract) — 401 -> refresh_token -> retry, server-side only");
 
         // Step 1: call authenticated endpoint with a bad token — expect 401
         log.info("TS-008-01 Step 1 — GET /api/v1/unit with invalid Bearer token");
@@ -215,7 +227,7 @@ public class TokenRefreshApiTests {
     }
 
     @Test(priority = 1, groups = "api-tokenrefresh",
-          dependsOnMethods = "validRefreshTokenReturnsNewTokens",
+          dependsOnMethods = "serverSupportsRefreshAndRetryContract",
           description = "TS-008-06 (API): Refreshed access_token is different from the previous one")
     @Story("US-008 — Token Refresh")
     @Severity(SeverityLevel.CRITICAL)
