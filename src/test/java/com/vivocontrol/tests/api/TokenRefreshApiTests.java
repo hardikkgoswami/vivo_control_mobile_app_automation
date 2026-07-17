@@ -30,9 +30,14 @@ import static io.restassured.RestAssured.given;
  *   TS-008-01 — server contract: invalid token -> 401, refresh -> new token, new token -> 200
  *   TS-008-06 — Refreshed access_token is different from the previous one
  *
- * Covered at Android UI layer (TokenRefreshTests.java):
- *   TS-008-02 — Expired refresh token clears session and redirects to login
- *   TS-008-05 — Background refresh failure signs out on next launch
+ * Covered at Android UI layer (TokenRefreshTests.java) — low-fidelity proxy, see that
+ * class's NOTE for caveats:
+ *   TS-008-02 — No stored session redirects to login on next launch
+ *   TS-008-04 — Session wiped while backgrounded forces login on next cold start
+ *
+ * SKIPPED — not automatable at either layer (see TokenRefreshTests.java for reasons):
+ *   TS-008-03 — Background worker stores refreshed tokens
+ *   TS-008-05 — Concurrent 401s produce only one refresh request
  *
  * NOTE on TS-008-01: this test drives the 401 / refresh / retry steps manually via
  * REST Assured. It does NOT exercise the app's own OkHttp interceptor / TokenAuthenticator,
@@ -116,7 +121,7 @@ public class TokenRefreshApiTests {
         Assert.assertNotNull(otp,
             "Setup failed: 'otp_code' not returned in staging response - " + safeSummary(otpResponse));
 
-        log.info("Step 2 — Submitting OTP: {}", otp);
+        log.info("Step 2 — Submitting OTP (redacted)");
         Map<String, String> verifyBody = new HashMap<>();
         verifyBody.put("phone_number", PHONE_NUMBER);
         verifyBody.put("code",         otp);
@@ -132,8 +137,12 @@ public class TokenRefreshApiTests {
 
         log.info("Verify response: {}", safeSummary(tokenResponse));
 
-        // Verify response shape:
+        // Verify response shape (confirmed against live staging 2026-07-17):
         // { "success": true, "data": { "token": "...", "refresh_token": "...", ... } }
+        // NOTE: the verify endpoint uses "data.token" while /auth/refresh_token uses
+        // "data.access_token" (see Step 2 of serverSupportsRefreshAndRetryContract below) —
+        // genuinely different field names on the two endpoints, not a typo; both confirmed
+        // by a passing end-to-end run of TS-008-01 against staging.
         accessToken  = tokenResponse.jsonPath().getString("data.token");
         refreshToken = tokenResponse.jsonPath().getString("data.refresh_token");
 

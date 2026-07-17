@@ -8,7 +8,7 @@
     Run: mvn test -Dplatform=refreshtoken
 
     Execution order:
-      1. API Tests  — pure REST, no device needed (TS-008-01, 02, 05, 06)
+      1. API Tests  — pure REST, no device needed (TS-008-01, 06)
       2. Android UI  — requires connected device + Appium server (TS-008-02, 04)
 -->
 <suite name="US-008 Token Refresh — Full Suite" verbose="1" parallel="false">
