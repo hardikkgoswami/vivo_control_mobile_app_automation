@@ -27,7 +27,8 @@ vivocontrol-mobile-automation/
 │   │   │   ├── IncomingVideoCallPage.java
 │   │   │   ├── DoorShortcutPage.java            # Home screen "Slide to Open" shortcut (US-007)
 │   │   │   ├── DoorUnlockInCallPage.java        # In-call Unlock Door control (US-006)
-│   │   │   └── PermissionDialogPage.java        # OS runtime permission dialogs
+│   │   │   ├── PermissionDialogPage.java        # OS runtime permission dialogs
+│   │   │   └── WebContentPage.java              # VivoWebFragment / Hotwire web screens (US-012)
 │   │   ├── ios/                                 # iOS page objects (IOSDriver)
 │   │   │   ├── PhoneLoginPage.java
 │   │   │   ├── PhoneLoginOtpPage.java
@@ -52,8 +53,12 @@ vivocontrol-mobile-automation/
 │   │   │   │   └── DoorUnlockShortcutTests.java # US-007 — home screen slide-to-open shortcut
 │   │   │   ├── tokenrefresh/
 │   │   │   │   └── TokenRefreshTests.java       # US-008 — UI-observable token refresh outcomes
-│   │   │   └── signout/
-│   │   │       └── SignOutTests.java
+│   │   │   ├── signout/
+│   │   │   │   └── SignOutTests.java
+│   │   │   ├── webcontent/
+│   │   │   │   └── WebContentNavigationTests.java # US-012 — Hotwire/Turbo web content navigation
+│   │   │   └── nft/
+│   │   │       └── NonFunctionalTests.java      # NFT-02/04/08 — global regression scenarios
 │   │   ├── api/                                 # Pure REST API tests — no device/Appium needed
 │   │   │   └── TokenRefreshApiTests.java        # US-008 — REST Assured against staging auth endpoints
 │   │   └── ios/                                 # iOS test classes
@@ -280,6 +285,54 @@ Run standalone via `mvn test -Dplatform=refreshtoken` — see `testng-refreshtok
   the backend/API level (FCM token deregistration)
 - TS-009-06 — WebView cookie store cannot be read via Appium on a real device; verify with an
   instrumented test (Espresso + CookieManager)
+
+### US-012 — Web Content Navigation (Hotwire/Turbo)
+
+`hotwireView` / `webContentLoadedIndicator` in `WebContentPage.java` are confirmed via live
+Appium Inspector XML (`hotwire_view` → `hotwire_webView_container`). ⚠️ `offlineErrorHeading`
+and `bottomSheetContainer` are still unconfirmed placeholders.
+
+| Test ID     | Description                                                        | Class                       |
+|-------------|-----------------------------------------------------------------------|-------------------------------|
+| TS-012-01   | Web content loads after authentication with valid token            | WebContentNavigationTests   |
+| TS-012-03   | Server-side auth redirect triggers native login flow (proxied via local session clear — see class doc) | WebContentNavigationTests |
+| TS-012-06   | Offline error screen shown without network                          | WebContentNavigationTests   |
+| TS-012-07   | Cached content shown when offline if available                      | WebContentNavigationTests   |
+
+**Skipped at runtime:**
+- TS-012-05 — Path config modal rule presents screen as bottom sheet. Manual exploration of
+  the live app found no screen that presents as a bottom sheet/modal overlay — every screen
+  navigates as a normal full-page transition. Flag with the dev team to confirm whether this
+  behavior exists in the current build before investigating further; if confirmed absent, mark
+  this test case N/A in the tracker rather than "Pending." `pathConfigModalRulePresentsAsBottomSheet()`
+  throws `SkipException` with details.
+
+**Not automatable via Appium/UI (documented in `WebContentNavigationTests.java`, not implemented):**
+- TS-012-02 — Session cookie set before first WebView request — no UI signal distinguishes
+  "cookie set before" vs "after"; verify with an Instrumentation Test against CookieManager
+- TS-012-04 — JavaScript bridge message handled by NativeBridge — no guaranteed observable UI
+  side effect; verify with a unit test calling the `@JavascriptInterface` method directly
+
+### NFT — Non-Functional Tests (Global Regression Scenarios)
+
+Apply across all user stories rather than to a single US.
+
+| Test ID | Description                                                          | Class                 |
+|---------|--------------------------------------------------------------------------|------------------------|
+| NFT-01  | App does not crash on cold start (no stored session)                | SmokeTest (already covered — see Smoke section above) |
+| NFT-02  | App does not crash when all permissions are denied                  | NonFunctionalTests     |
+| NFT-04  | App recovers after its process is stopped during an active call (PROXY — force-stop via `terminateApp()`, not a true `SIGKILL`; that needs `--allow-insecure=adb_shell` on the Appium server) | NonFunctionalTests |
+| NFT-08  | Release build shows no DEBUG-level entries in Logcat                | NonFunctionalTests     |
+
+**Not automatable via Appium/UI (not implemented — infra/tooling concerns, not test code):**
+- NFT-03 — No memory leaks in video call activities — needs a memory profiler (Android Studio
+  Profiler/LeakCanary) attached to the process; no UI signal for a leak
+- NFT-05 — Sentry error not triggered for expected/handled errors — needs Sentry dashboard/API
+  access; nothing visible in the app's UI
+- NFT-06 — App supports Android API 29-35 without UI regressions — not a single test case;
+  it's "run the existing suite across a device/emulator matrix," a CI concern
+- NFT-07 — Proguard/R8 build does not break runtime behavior — same as NFT-06; "run the smoke
+  suite against a release/minified build artifact," a CI build-variant concern
 
 ---
 

@@ -197,7 +197,7 @@ public class DriverManager {
         }
     }
 
-    private static void grantRuntimePermissions() {
+    public static void grantRuntimePermissions() {
         AndroidDriver android = (AndroidDriver) driverThread.get();
         List<String> permissions = Arrays.asList(
             "android.permission.CAMERA",

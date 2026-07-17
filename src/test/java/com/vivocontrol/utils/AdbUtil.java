@@ -43,6 +43,33 @@ public class AdbUtil {
         ));
     }
 
+    // Ground truth, not a guess: confirmed via
+    //   adb shell dumpsys package com.vivotenant | grep -A5 "runtime permissions:"
+    // on a live device (2026-07-09) — these are the ONLY 4 dangerous/runtime
+    // permissions this app actually declares. `pm revoke` throws a hard
+    // SecurityException on any permission the app hasn't requested, which aborts
+    // the entire mobile: changePermissions batch — so this list must stay exactly
+    // in sync with the app's real manifest, not a generic "commonly used" guess.
+    // DriverManager.grantRuntimePermissions() grants a broader guessed list on
+    // top of this; grant doesn't fail hard on undeclared permissions the way
+    // revoke does, so that mismatch hasn't caused a visible failure — but this
+    // revoke list is the one that has to be accurate.
+    private static final List<String> ALL_RUNTIME_PERMISSIONS = List.of(
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.BLUETOOTH_CONNECT"
+    );
+
+    public static void revokeAllPermissions() {
+        log.info("Revoking all runtime permissions for {}", APP_PACKAGE);
+        driver().executeScript("mobile: changePermissions", Map.of(
+            "action", "revoke",
+            "appPackage", APP_PACKAGE,
+            "permissions", ALL_RUNTIME_PERMISSIONS
+        ));
+    }
+
     // ── App data ──────────────────────────────────────────────────────────────
 
     /** Clears all app data including WebView session and cookies — simulates a logged-out state. */

@@ -78,4 +78,18 @@
         </classes>
     </test>
 
+    <!-- ── P2: Web Content Navigation (Hotwire/Turbo) — locators are placeholders, verify via Appium Inspector ── -->
+    <test name="US-012 Web Content Navigation Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.webcontent.WebContentNavigationTests"/>
+        </classes>
+    </test>
+
+    <!-- ── NFT: Global Regression — permission denial, process-stop recovery, release logcat — requires Chrome + Appium running together ── -->
+    <test name="NFT Non-Functional Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.nft.NonFunctionalTests"/>
+        </classes>
+    </test>
+
 </suite>
