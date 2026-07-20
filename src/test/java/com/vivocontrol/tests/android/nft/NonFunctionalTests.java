@@ -12,6 +12,7 @@ import io.appium.java_client.android.AndroidDriver;
 import io.qameta.allure.*;
 import org.openqa.selenium.logging.LogEntry;
 import org.testng.Assert;
+import org.testng.SkipException;
 import org.testng.annotations.*;
 
 import java.util.List;
@@ -29,7 +30,6 @@ import java.util.stream.Collectors;
  *   NFT-02 — App does not crash when all permissions are denied
  *   NFT-04 — App recovers gracefully after its process is stopped during an active call
  *            (PROXY — see method doc; true SIGKILL is not exercised)
- *   NFT-08 — Release build shows no DEBUG-level entries in Logcat
  *
  * Already covered elsewhere — not duplicated here:
  *   NFT-01 — App does not crash on cold start — see SmokeTest.appLaunchesAndShowsLoginScreen()
@@ -58,10 +58,14 @@ import java.util.stream.Collectors;
  *     against a release/minified build artifact instead of the staging-debug APK."
  *     An infra/CI build-variant concern, not new test code.
  *
- * PREREQUISITES before running:
- *   1. NFT-08's logcat DEBUG-level filtering relies on Appium/Selenium's standard
- *      Android logcat priority mapping (V→FINEST, D→FINE, I→INFO, W→WARNING,
- *      E→SEVERE) — not verified against a live release-build run yet.
+ *   NFT-08 — "Release build shows no DEBUG-level entries in Logcat"
+ *     Reason: config.properties' app.path (apps/app-staging-debug.apk) is a debug
+ *     build, which legitimately emits DEBUG-level logs by design — asserting "zero
+ *     DEBUG entries" against it would fail spuriously (or pass vacuously if the
+ *     D→FINE priority mapping doesn't hold). The test method is implemented and
+ *     self-guards via SkipException — see noDebugLogsInReleaseLogcat() — until
+ *     app.path points at a release/minified build artifact. Once one is configured,
+ *     point the guard at it (or parameterize) and move this back up to "Covers".
  */
 @Epic("Vivo Control Android")
 @Feature("Non-Functional — Global Regression")
@@ -231,12 +235,23 @@ public class NonFunctionalTests extends BaseTest {
     @Story("Global Regression")
     @Severity(SeverityLevel.NORMAL)
     @Description(
-        "Drain the logcat buffer, let the app run idle for a few seconds, then pull fresh " +
-        "logcat entries and assert none are DEBUG-level. Relies on Appium/Selenium's " +
-        "standard Android logcat priority mapping (D → java.util.logging.Level.FINE)."
+        "SKIPPED against a debug build — see class-level SKIPPED note. When app.path points " +
+        "at a release/minified artifact: drain the logcat buffer, let the app run idle for a " +
+        "few seconds, then pull fresh logcat entries and assert none are DEBUG-level. Relies " +
+        "on Appium/Selenium's standard Android logcat priority mapping " +
+        "(D → java.util.logging.Level.FINE)."
     )
     public void noDebugLogsInReleaseLogcat() {
         log.info("Running NFT-08");
+
+        if (config.appPath().toLowerCase().contains("debug")) {
+            throw new SkipException(
+                "NFT-08 SKIPPED — app.path (" + config.appPath() + ") is a debug build, which " +
+                "legitimately emits DEBUG-level logs by design. Asserting 'zero DEBUG entries' " +
+                "against it would fail spuriously or pass vacuously. Point app.path at a " +
+                "release/minified build artifact to enable this test."
+            );
+        }
 
         Assert.assertTrue(homePage.isDisplayed(), "Precondition failed: Home screen must be visible");
 

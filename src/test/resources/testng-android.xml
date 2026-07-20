@@ -85,7 +85,10 @@
         </classes>
     </test>
 
-    <!-- ── NFT: Global Regression — permission denial, process-stop recovery, release logcat — requires Chrome + Appium running together ── -->
+    <!-- ── NFT: Global Regression — permission denial, process-stop recovery, release logcat — requires Chrome + Appium running together ──
+         NOTE: NFT-08 (release logcat check) self-skips via SkipException while app.path (config.properties)
+         points at apps/app-staging-debug.apk — a debug build. Point app.path at a release/minified
+         artifact to enable it. ── -->
     <test name="NFT Non-Functional Tests">
         <classes>
             <class name="com.vivocontrol.tests.android.nft.NonFunctionalTests"/>

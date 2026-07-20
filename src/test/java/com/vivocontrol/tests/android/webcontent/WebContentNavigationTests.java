@@ -55,6 +55,11 @@ import org.testng.annotations.*;
  *      been confirmed against a live app session yet.
  *   2. Confirm the entry point / navigation path used in setUp() actually lands
  *      on the VivoWebFragment screen this suite is meant to exercise.
+ *
+ * GATED OUT of the primary Android regression suite (testng-android.xml) for the
+ * reason above — run separately with: mvn test -Dplatform=webcontent
+ * (see testng-webcontent.xml). Move it back into testng-android.xml once the
+ * PREREQUISITES are satisfied.
  */
 @Epic("Vivo Control Android")
 @Feature("US-012 — Web Content Navigation (Hotwire/Turbo)")
@@ -222,11 +227,13 @@ public class WebContentNavigationTests extends BaseTest {
             DriverManager.activateApp();
 
             Assert.assertTrue(
-                homePage.isDisplayed(10),
-                "TS-012-07 failed: Home screen did not appear after relaunching offline — " +
-                "either nothing was cached, or the app fell back to an offline error/blank screen"
+                webContentPage.isWebContentLoaded(),
+                "TS-012-07 failed: Hotwire WebView container did not render after relaunching " +
+                "offline — either nothing was cached, or the app fell back to an offline " +
+                "error/blank screen. (home_navigator_host alone isn't sufficient here — it's " +
+                "present even before web content loads.)"
             );
-            log.info("TS-012-07 PASSED — Home screen (cached content) shown after backgrounding and relaunching offline");
+            log.info("TS-012-07 PASSED — cached web content rendered after backgrounding and relaunching offline");
         } finally {
             AdbUtil.disableAirplaneMode();
             try { Thread.sleep(1500); } catch (InterruptedException ignored) {}

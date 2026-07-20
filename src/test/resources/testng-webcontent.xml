@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<!--
+    US-012 Web Content Navigation (Hotwire/Turbo) — Gated Suite
+
+    Run: mvn test -Dplatform=webcontent
+
+    Gated out of the primary Android regression suite (testng-android.xml): the
+    locators in WebContentPage are placeholders, not yet confirmed against a live
+    Appium Inspector session (see PREREQUISITES in WebContentNavigationTests.java).
+    Move this <test> block back into testng-android.xml once locators are verified.
+-->
+<suite name="US-012 Web Content Navigation — Gated Suite" verbose="1" parallel="false">
+
+    <test name="US-012 Web Content Navigation Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.android.webcontent.WebContentNavigationTests"/>
+        </classes>
+    </test>
+
+</suite>
