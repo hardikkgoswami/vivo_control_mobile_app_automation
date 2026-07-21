@@ -230,7 +230,7 @@ public class SignOutTests extends BaseTest {
             );
             log.info("TS-009-05 PASSED");
         } finally {
-            disableAirPlaneMode(android);        
+            disableAirPlaneMode(android);
             log.info("Network re-enabled");
         }
     }

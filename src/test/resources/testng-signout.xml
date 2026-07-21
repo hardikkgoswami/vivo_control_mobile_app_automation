@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<!--
+    US-004 Logout — Full Test Suite
+    Covers both API-level and iOS UI-level logout scenarios.
+
+    Run: mvn test -Dplatform=signout
+
+    Execution order:
+      1. API Tests — pure REST, no device needed (TS-004-03)
+      2. iOS UI    — requires connected device + Appium server (TS-004-01, 02)
+-->
+<suite name="US-004 Logout — Full Suite" verbose="1" parallel="false">
+
+    <!-- ── API layer — no device required ── -->
+    <test name="US-004 API Logout Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.api.SignOutApiTests"/>
+        </classes>
+    </test>
+
+    <!-- ── iOS UI layer — requires Appium + connected device ── -->
+    <test name="US-004 iOS Logout Tests">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.signout.SignOutTests"/>
+        </classes>
+    </test>
+
+</suite>

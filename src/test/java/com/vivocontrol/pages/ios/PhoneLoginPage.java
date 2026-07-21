@@ -34,6 +34,7 @@ public class PhoneLoginPage {
     private final By countrySearchField = By.xpath("//XCUIElementTypeSearchField");
     private final By validationError    = By.xpath(
             "//XCUIElementTypeStaticText[@name='Please enter your phone number.']");
+    private final By emailLoginButton   = AppiumBy.accessibilityId("Sign in with email");
 
     public PhoneLoginPage() {
         this.driver = (IOSDriver) DriverManager.getDriver();
@@ -53,6 +54,12 @@ public class PhoneLoginPage {
     public void tapSendCode() {
         log.info("Tapping Send Code button");
         WaitUtil.waitForClickable(sendCodeButton).click();
+    }
+
+    @Step("Tap Sign in with email button")
+    public void tapEmailLogin() {
+        log.info("Tapping Sign in with email button");
+        WaitUtil.waitForClickable(emailLoginButton).click();
     }
 
     @Step("Tap country code picker")

@@ -27,7 +27,7 @@ public class HomePage {
     private final By menuButton      = By.xpath("//XCUIElementTypeOther[@name='banner']//XCUIElementTypeButton");
 
     // Bottom nav links have no name/label — navigated by position
-    // Order confirmed from XML: positions x=0, 82, 165, 248, 331
+    // Confirmed via Appium Inspector: tab 3 (index 2) opens the Account screen
     private final By navTab1         = By.xpath("(//XCUIElementTypeOther[@name='navigation']//XCUIElementTypeLink)[1]");
     private final By navTab2         = By.xpath("(//XCUIElementTypeOther[@name='navigation']//XCUIElementTypeLink)[2]");
     private final By navTab3         = By.xpath("(//XCUIElementTypeOther[@name='navigation']//XCUIElementTypeLink)[3]");
@@ -50,6 +50,13 @@ public class HomePage {
         }
         log.info("Tapping nav tab {}", index);
         WaitUtil.waitForClickable(tabs[index - 1]).click();
+    }
+
+    @Step("Navigate to Account screen via bottom nav")
+    public AccountPage navigateToAccountScreen() {
+        log.info("Tapping bottom nav tab 3 to reach Account screen");
+        tapNavTab(3);
+        return new AccountPage();
     }
 
     // ── Assertions / State ───────────────────────────────────────────────────

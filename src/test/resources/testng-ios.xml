@@ -17,4 +17,16 @@
         </classes>
     </test>
 
+    <test name="US-002 — Email Sign-In via WorkOS (OAuth)">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.auth.EmailSignInWorkOSTests"/>
+        </classes>
+    </test>
+
+    <test name="US-004 — Logout">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.signout.SignOutTests"/>
+        </classes>
+    </test>
+
 </suite>
