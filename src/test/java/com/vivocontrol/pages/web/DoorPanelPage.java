@@ -144,4 +144,25 @@ public class DoorPanelPage {
             return false;
         }
     }
+
+    /**
+     * Proxy signal for TS-009-03 (decline on the phone). Confirmed via a live run
+     * (2026-07-23): the panel shows "Calling..." + a Cancel button while ringing; there
+     * is no explicit "Missed"/"Declined" text anywhere in the page source after a
+     * decline — instead the Cancel button disappears and the panel reverts to its idle
+     * Call-button state. This can't confirm the specific POST /events/{id}/miss request
+     * fired, but it does confirm the panel's ringing state cleared in response to the
+     * decline reaching the server.
+     */
+    @Step("Wait up to 15 s for the panel's ringing/Cancel state to clear after the call is declined")
+    public boolean isRingingClearedOnPanel() {
+        try {
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(cancelCallButton));
+            log.info("Panel ringing state cleared — Cancel button no longer visible");
+            return true;
+        } catch (Exception e) {
+            log.warn("Panel still showing Cancel button after decline");
+            return false;
+        }
+    }
 }

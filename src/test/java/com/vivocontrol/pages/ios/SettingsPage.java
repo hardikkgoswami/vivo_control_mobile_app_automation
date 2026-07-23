@@ -1,0 +1,203 @@
+package com.vivocontrol.pages.ios;
+
+import com.vivocontrol.base.DriverManager;
+import com.vivocontrol.utils.WaitUtil;
+import io.appium.java_client.AppiumBy;
+import io.appium.java_client.ios.IOSDriver;
+import io.qameta.allure.Step;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebElement;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+/**
+ * SettingsPage — iOS
+ *
+ * Drives the stock iOS Settings app (bundleId com.apple.Preferences) to toggle
+ * Airplane Mode and Wi-Fi via normal UI interaction — the portable alternative to
+ * `mobile: setConnectivity`, which fails on real devices without the app holding the
+ * networkextension entitlement (see IOSBaseTest.enableAirplaneMode()'s doc, and
+ * memory: mobile:setConnectivity is unsupported on this real device).
+ *
+ * This works the same way a user would manually enable airplane mode, so it requires
+ * no special driver capability, no entitlement, and no machine-specific config —
+ * portable across any device/machine/CI running this suite, unlike the network-IP-
+ * dependent approaches used elsewhere in this project's iOS setup.
+ *
+ * Trade-off vs. mobile: setConnectivity: this briefly backgrounds the app under test
+ * to reach Settings, then reactivates it — a real (if brief) app backgrounding, not a
+ * silent driver-level flag flip. Callers should reactivate the app under test
+ * immediately after toggling (see DoorZoneUnlockTests for the pattern).
+ *
+ * IMPORTANT: toggling Airplane Mode alone does NOT disable Wi-Fi — this is expected
+ * iOS behavior (Apple changed this years ago so Wi-Fi/Bluetooth can stay on in flight
+ * mode, e.g. for in-flight Wi-Fi). To fully simulate no network, call
+ * enableAirplaneMode() AND disableWifi().
+ *
+ * AIRPLANE MODE LOCATOR — confirmed via live Appium Inspector XML (2026-07-22, iOS
+ * 18.6, iPhone XR). The real structure has TWO nested Switch elements plus a
+ * StaticText, all at the same row position:
+ *   XCUIElementTypeSwitch name="com.apple.settings.airplaneMode" label="Airplane Mode"
+ *                          value="0" accessible="true", x=20 y=456 w=374 h=45 (FULL ROW)
+ *     StaticText name="Airplane Mode" label="Airplane Mode" accessible="false"
+ *     XCUIElementTypeSwitch accessible="false", no name, x=325 y=463 w=51 h=31 (KNOB ONLY)
+ * Three failed attempts before landing on the fix (see memory for full history):
+ *   1. accessibilityId("Airplane Mode") matched the StaticText — read/tap both no-ops.
+ *   2. Type-qualified to Switch@name='Airplane Mode' — matched nothing (real `name` is
+ *      the internal identifier "com.apple.settings.airplaneMode"; "Airplane Mode" is
+ *      only the `label`).
+ *   3. `.click()` on the outer row Switch, then a raw W3C PointerInput tap at the inner
+ *      knob's computed center coordinates — both landed correctly but never flipped it.
+ * Fixed by calling `.click()` directly on the located INNER knob WebElement (letting
+ * WDA/XCUITest's native tap handling manage hit-testing) instead of clicking the outer
+ * row or manually computing raw touch coordinates — UISwitch controls need XCUITest's
+ * own `.tap()` semantics, not a synthesized touch pair, to register a real toggle.
+ * CONFIRMED WORKING 2026-07-22.
+ *
+ * WI-FI LOCATOR — confirmed via live Appium Inspector XML (2026-07-22) of the Wi-Fi
+ * detail screen (reached by tapping the Wi-Fi row on the main Settings list). Unlike
+ * Airplane Mode, the accessible Switch here is ALREADY sized to just the knob
+ * (x=323 y=348 w=51 h=32, not a full-row wrapper), so a direct `.click()` on it works
+ * without the nested-child workaround. Note the name uses a non-breaking hyphen
+ * (U+2011, "Wi‑Fi"), not a regular hyphen — must match exactly.
+ *
+ * NAVIGATION STATE GOTCHA (found 2026-07-22): Settings.app does not reset its screen on
+ * activateApp() — it resumes wherever it was last left, including mid-navigation on the
+ * Wi-Fi detail screen if a prior run/failure never made it back to the root list. This
+ * caused a real failure: open() landed on the Wi-Fi detail screen instead of the main
+ * list, so the Airplane Mode row (main-list-only) was never found. open() now
+ * terminates + relaunches Settings every call to guarantee a clean root-screen start
+ * regardless of history — don't revert to a plain activateApp()-only open().
+ */
+public class SettingsPage {
+
+    private static final Logger log = LoggerFactory.getLogger(SettingsPage.class);
+    private static final String SETTINGS_BUNDLE_ID = "com.apple.Preferences";
+
+    // Outer row — accurate for reading state, but NOT for tapping (see class doc)
+    private final By airplaneModeRow = By.xpath(
+            "//XCUIElementTypeSwitch[@name='com.apple.settings.airplaneMode' or @label='Airplane Mode']");
+    // Inner knob — the real tap target, nested inside the row above
+    private final By airplaneModeKnob = By.xpath(
+            "//XCUIElementTypeSwitch[@name='com.apple.settings.airplaneMode' or @label='Airplane Mode']" +
+            "/XCUIElementTypeSwitch");
+
+    // Main Settings list — Wi-Fi row, navigates to the Wi-Fi detail screen
+    private final By wifiRow = AppiumBy.accessibilityId("com.apple.settings.wifi");
+    // Wi-Fi detail screen — the switch itself (note: non-breaking hyphen in "Wi‑Fi")
+    private final By wifiSwitch = By.xpath("//XCUIElementTypeSwitch[@name='Wi‑Fi' or @label='Wi‑Fi']");
+    // Wi-Fi detail screen — nav bar back button, returns to the main Settings list
+    private final By wifiDetailBackButton = AppiumBy.accessibilityId("Settings");
+
+    @Step("Open the iOS Settings app fresh (terminate + relaunch, guarantees root screen)")
+    public void open() {
+        // Settings.app does NOT reset navigation state on activateApp() alone — it just
+        // resumes whatever screen it was last left on (e.g. stuck mid-navigation on the
+        // Wi-Fi detail screen from an earlier run/failure). Terminating first forces a
+        // fresh launch at the root screen every time, regardless of prior history.
+        log.info("Restarting Settings app fresh ({})", SETTINGS_BUNDLE_ID);
+        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
+        driver.terminateApp(SETTINGS_BUNDLE_ID);
+        driver.activateApp(SETTINGS_BUNDLE_ID);
+    }
+
+    @Step("Check if Airplane Mode is currently on")
+    public boolean isAirplaneModeOn() {
+        WebElement toggle = WaitUtil.waitForVisible(airplaneModeRow);
+        boolean on = "1".equals(toggle.getAttribute("value"));
+        log.info("Airplane Mode currently on: {}", on);
+        return on;
+    }
+
+    @Step("Turn Airplane Mode on (no-op if already on)")
+    public void enableAirplaneMode() {
+        open();
+        if (!isAirplaneModeOn()) {
+            log.info("Tapping Airplane Mode knob to turn it on");
+            WaitUtil.waitForClickable(airplaneModeKnob).click();
+        } else {
+            log.info("Airplane Mode already on — no action needed");
+        }
+    }
+
+    @Step("Turn Airplane Mode off (no-op if already off)")
+    public void disableAirplaneMode() {
+        open();
+        if (isAirplaneModeOn()) {
+            log.info("Tapping Airplane Mode knob to turn it off");
+            WaitUtil.waitForClickable(airplaneModeKnob).click();
+        } else {
+            log.info("Airplane Mode already off — no action needed");
+        }
+    }
+
+    @Step("Navigate to the Wi-Fi detail screen")
+    private void openWifiDetail() {
+        open();
+        log.info("Tapping Wi-Fi row to open Wi-Fi detail screen");
+        WaitUtil.waitForClickable(wifiRow).click();
+
+        // Static wait to let the push-transition/layout fully settle before touching the
+        // switch — a tap issued too early during navigation may not land where expected.
+        log.info("Waiting 5s for Wi-Fi detail screen to settle before interacting with the toggle");
+        try {
+            Thread.sleep(5000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Step("Return to the main Settings list from the Wi-Fi detail screen")
+    private void backToSettingsRoot() {
+        log.info("Tapping back button to return to main Settings list");
+        WaitUtil.waitForClickable(wifiDetailBackButton).click();
+    }
+
+    @Step("Check if Wi-Fi is currently on")
+    public boolean isWifiOn() {
+        WebElement toggle = WaitUtil.waitForVisible(wifiSwitch);
+        boolean on = "1".equals(toggle.getAttribute("value"));
+        log.info("Wi-Fi currently on: {}", on);
+        return on;
+    }
+
+    @Step("Turn Wi-Fi on (no-op if already on)")
+    public void enableWifi() {
+        openWifiDetail();
+        if (!isWifiOn()) {
+            log.info("Tapping Wi-Fi switch to turn it on");
+            tapWifiSwitch();
+        } else {
+            log.info("Wi-Fi already on — no action needed");
+        }
+        backToSettingsRoot();
+    }
+
+    @Step("Turn Wi-Fi off (no-op if already off)")
+    public void disableWifi() {
+        openWifiDetail();
+        if (isWifiOn()) {
+            log.info("Tapping Wi-Fi switch to turn it off");
+            tapWifiSwitch();
+        } else {
+            log.info("Wi-Fi already off — no action needed");
+        }
+        backToSettingsRoot();
+    }
+
+    /**
+     * `WebElement.click()` on the Wi-Fi switch never registered a real toggle (2026-07-22
+     * real run), even though the element is already correctly sized/positioned — unlike
+     * Airplane Mode, there's no nested child to dig into here. Using `mobile: tap` (a
+     * different WDA code path than both .click() and raw W3C pointer actions) as the
+     * next attempt at getting a real flip.
+     */
+    private void tapWifiSwitch() {
+        WebElement toggle = WaitUtil.waitForVisible(wifiSwitch);
+        int x = toggle.getLocation().getX() + toggle.getSize().getWidth() / 2;
+        int y = toggle.getLocation().getY() + toggle.getSize().getHeight() / 2;
+        ((IOSDriver) DriverManager.getDriver()).executeScript("mobile: tap", Map.of("x", x, "y", y));
+    }
+}
