@@ -46,4 +46,17 @@ public class WaitUtil {
             return false;
         }
     }
+
+    // Unlike isElementPresent(), this fails a present-but-invisible element (e.g. a
+    // screen's elements still in the tree with visible=false behind an alert overlay)
+    // rather than reporting it as displayed — use this wherever "is this screen actually
+    // showing" needs to be falsifiable, not just "does this locator resolve to something".
+    public static boolean isElementVisible(By locator) {
+        try {
+            return DriverManager.getWait()
+                    .until(ExpectedConditions.visibilityOfElementLocated(locator)) != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
 }

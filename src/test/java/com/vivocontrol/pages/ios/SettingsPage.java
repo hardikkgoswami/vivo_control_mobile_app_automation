@@ -31,10 +31,14 @@ import java.util.Map;
  * silent driver-level flag flip. Callers should reactivate the app under test
  * immediately after toggling (see DoorZoneUnlockTests for the pattern).
  *
- * IMPORTANT: toggling Airplane Mode alone does NOT disable Wi-Fi — this is expected
- * iOS behavior (Apple changed this years ago so Wi-Fi/Bluetooth can stay on in flight
- * mode, e.g. for in-flight Wi-Fi). To fully simulate no network, call
- * enableAirplaneMode() AND disableWifi().
+ * IMPORTANT: toggling Airplane Mode alone is not guaranteed to disable Wi-Fi — Apple's
+ * documented behavior lets Wi-Fi/Bluetooth stay on in flight mode (e.g. for in-flight
+ * Wi-Fi) if the user has previously opted in on this device. In practice, on two live
+ * runs against this device (2026-08-04), enabling Airplane Mode disabled Wi-Fi on its
+ * own both times — contradicting an earlier (2026-07-22) observation that it hadn't.
+ * Both are real, device-state-dependent outcomes, not a contradiction in the code: call
+ * enableAirplaneMode() AND disableWifi() together regardless, so the test doesn't depend
+ * on which behavior the device happens to be in.
  *
  * AIRPLANE MODE LOCATOR — confirmed via live Appium Inspector XML (2026-07-22, iOS
  * 18.6, iPhone XR). The real structure has TWO nested Switch elements plus a
@@ -155,36 +159,69 @@ public class SettingsPage {
         WaitUtil.waitForClickable(wifiDetailBackButton).click();
     }
 
-    @Step("Check if Wi-Fi is currently on")
-    public boolean isWifiOn() {
+    // Callers outside this class (e.g. test assertions made after enableWifi()/
+    // disableWifi() already returned to the main list) need a self-contained read
+    // that navigates to the Wi-Fi detail screen itself — see isWifiOn(). Internal
+    // callers that are already on the detail screen use this instead, to avoid
+    // enableWifi()/disableWifi() re-navigating there and back mid-toggle.
+    private boolean isWifiOnCurrentScreen() {
         WebElement toggle = WaitUtil.waitForVisible(wifiSwitch);
         boolean on = "1".equals(toggle.getAttribute("value"));
         log.info("Wi-Fi currently on: {}", on);
         return on;
     }
 
-    @Step("Turn Wi-Fi on (no-op if already on)")
-    public void enableWifi() {
+    @Step("Check if Wi-Fi is currently on")
+    public boolean isWifiOn() {
         openWifiDetail();
-        if (!isWifiOn()) {
+        boolean on = isWifiOnCurrentScreen();
+        backToSettingsRoot();
+        return on;
+    }
+
+    // Turn Wi-Fi on/off and return the post-toggle state, read while still on the detail
+    // screen — callers should assert on this return value instead of making a separate
+    // isWifiOn() call afterward, since by the time these methods return via
+    // backToSettingsRoot() the wifiSwitch locator no longer exists on the main list.
+    @Step("Turn Wi-Fi on (no-op if already on)")
+    public boolean enableWifi() {
+        openWifiDetail();
+        boolean on = isWifiOnCurrentScreen();
+        if (!on) {
             log.info("Tapping Wi-Fi switch to turn it on");
             tapWifiSwitch();
+            on = waitAndReReadWifiState();
         } else {
             log.info("Wi-Fi already on — no action needed");
         }
         backToSettingsRoot();
+        return on;
     }
 
     @Step("Turn Wi-Fi off (no-op if already off)")
-    public void disableWifi() {
+    public boolean disableWifi() {
         openWifiDetail();
-        if (isWifiOn()) {
+        boolean on = isWifiOnCurrentScreen();
+        if (on) {
             log.info("Tapping Wi-Fi switch to turn it off");
             tapWifiSwitch();
+            on = waitAndReReadWifiState();
         } else {
             log.info("Wi-Fi already off — no action needed");
         }
         backToSettingsRoot();
+        return on;
+    }
+
+    // Brief settle wait before re-reading the switch's `value` attribute post-tap — same
+    // rationale as the 5s settle wait in openWifiDetail() for the screen transition itself.
+    private boolean waitAndReReadWifiState() {
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return isWifiOnCurrentScreen();
     }
 
     /**
@@ -193,6 +230,11 @@ public class SettingsPage {
      * Airplane Mode, there's no nested child to dig into here. Using `mobile: tap` (a
      * different WDA code path than both .click() and raw W3C pointer actions) as the
      * next attempt at getting a real flip.
+     *
+     * STILL UNVERIFIED (2026-08-04): two live TS-005-06 runs over the USB WDA tunnel both
+     * found Wi-Fi already off by the time this would be called — Airplane Mode disabled it
+     * first on both runs — so this method's actual tap-to-toggle behavior has never been
+     * exercised. See DoorZoneUnlockTests' class doc for the full finding.
      */
     private void tapWifiSwitch() {
         WebElement toggle = WaitUtil.waitForVisible(wifiSwitch);

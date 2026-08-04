@@ -29,4 +29,18 @@
         </classes>
     </test>
 
+    <!-- ── US-005: Door Zone Unlock — requires Chrome + Appium running together ── -->
+    <test name="US-005 — Door Zone Unlock">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.doorzoneunlock.DoorZoneUnlockTests"/>
+        </classes>
+    </test>
+
+    <!-- ── US-009: Incoming VoIP Call — requires Chrome + Appium running together ── -->
+    <test name="US-009 — Incoming VoIP Call">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.incomingcall.IncomingVoipCallTests"/>
+        </classes>
+    </test>
+
 </suite>

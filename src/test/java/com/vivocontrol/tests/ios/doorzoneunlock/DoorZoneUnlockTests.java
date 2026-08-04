@@ -1,19 +1,12 @@
 package com.vivocontrol.tests.ios.doorzoneunlock;
 
-import com.vivocontrol.base.ChromeDriverManager;
 import com.vivocontrol.base.DriverManager;
-import com.vivocontrol.base.IOSBaseTest;
-import com.vivocontrol.pages.ios.ActiveVideoCallPage;
-import com.vivocontrol.pages.ios.HomePage;
-import com.vivocontrol.pages.ios.IncomingCallPage;
-import com.vivocontrol.pages.ios.PhoneLoginPage;
+import com.vivocontrol.base.IOSCallFlowBaseTest;
 import com.vivocontrol.pages.ios.SettingsPage;
-import com.vivocontrol.pages.web.DoorPanelPage;
 import io.qameta.allure.*;
 import org.testng.Assert;
-import org.testng.annotations.AfterClass;
+import org.testng.SkipException;
 import org.testng.annotations.BeforeClass;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 /**
@@ -34,6 +27,11 @@ import org.testng.annotations.Test;
  *               mobile:setConnectivity approach — see note below and SettingsPage's
  *               class doc. PARTIAL — the Settings app's "Airplane Mode" locator is a
  *               well-known stock-iOS identifier, not yet verified on this device.
+ *               SKIPPED unless ios.wda.url (config.properties) points at a USB/iproxy
+ *               tunnel (http://localhost:8100) — this is now the default (see the
+ *               WDA-tunnel note below and DriverManager.ensureIosWdaTunnelRunning()),
+ *               so this normally runs; it only self-skips if ios.wda.url is overridden
+ *               away from the tunnel.
  *
  * All three share the same setup flow (steps 1-9 from TS-005-01's original design,
  * factored into answerCallAndReachActiveScreen()):
@@ -71,6 +69,27 @@ import org.testng.annotations.Test;
  * UI automation — no entitlement, no special driver capability, portable to any
  * machine/device/pipeline.
  *
+ * TS-005-06 WDA-tunnel requirement: this test disables Wi-Fi mid-test (see below on why
+ * Airplane Mode alone isn't enough). If ios.wda.url pointed at the phone's Wi-Fi IP,
+ * disabling Wi-Fi would kill the Appium session to WDA itself, not just app connectivity
+ * — the test's own finally block (which re-enables Wi-Fi) would never run, leaving the
+ * device stranded offline. ios.wda.url now defaults to the USB/iproxy tunnel
+ * (http://localhost:8100) precisely to avoid this, auto-started by
+ * DriverManager.ensureIosWdaTunnelRunning() if it isn't already up — no manual `iproxy`
+ * invocation or -D override needed. The test method still self-guards via SkipException
+ * in case ios.wda.url is ever explicitly overridden back to a Wi-Fi IP.
+ *
+ * tapWifiSwitch() is currently unreachable / unverified (confirmed via two live runs,
+ * 2026-08-04, over the USB tunnel): enabling Airplane Mode turned Wi-Fi off by itself both
+ * times, before disableWifi() ever read the switch — so its "Wi-Fi still on, tap to turn it
+ * off" branch never fired. This supersedes the earlier 2026-07-22 finding above ("the call
+ * stayed connected via Wi-Fi even with Airplane Mode on") for this device's current iOS
+ * version — Airplane Mode alone now also disables Wi-Fi. The explicit disableWifi() call
+ * and SettingsPage.tapWifiSwitch()'s `mobile: tap` fallback remain in place as a safety net
+ * in case that behavior reverts (e.g. after an iOS update, or if Wi-Fi is ever manually
+ * re-enabled while Airplane Mode is on, which iOS does allow as a distinct override state),
+ * but neither live run has actually exercised or confirmed the tap-to-toggle code path.
+ *
  * NOT automated (see feasibility analysis, 2026-07-20/21):
  *   TS-005-03 (server returns FILTERED) / TS-005-04 (server returns 5xx) — no known
  *   backend test hook to force these responses.
@@ -79,77 +98,31 @@ import org.testng.annotations.Test;
  */
 @Epic("Vivo Control iOS")
 @Feature("US-005 — Unlock Door from Video Call")
-public class DoorZoneUnlockTests extends IOSBaseTest {
+public class DoorZoneUnlockTests extends IOSCallFlowBaseTest {
 
-    private HomePage            homePage;
-    private IncomingCallPage    incomingCallPage;
-    private ActiveVideoCallPage activeCallPage;
-    private DoorPanelPage       doorPanel;
-    private SettingsPage        settingsPage;
+    private SettingsPage settingsPage;
 
     // ── Setup / Teardown ─────────────────────────────────────────────────────
+    // homePage/incomingCallPage/activeCallPage/doorPanel + setUp/resetBeforeEachTest/
+    // captureOnFailure/tearDown are inherited from IOSCallFlowBaseTest — only the
+    // settingsPage field (TS-005-06-specific) needs adding here.
 
     @BeforeClass(alwaysRun = true)
     @Override
     public void setUp() {
         super.setUp();
-        homePage         = new HomePage();
-        incomingCallPage = new IncomingCallPage();
-        activeCallPage   = new ActiveVideoCallPage();
-        settingsPage     = new SettingsPage();
-        if (new PhoneLoginPage().isDisplayed(5)) {
-            loginToApp();
-        }
-        ChromeDriverManager.initChromeDriver();
-        doorPanel = new DoorPanelPage();
-    }
-
-    @BeforeMethod(alwaysRun = true)
-    @Override
-    public void resetBeforeEachTest() {
-        log.info("Step 1 — launching app");
-        DriverManager.activateApp();
-        if (!homePage.isDisplayed()) {
-            log.info("Step 2 — login screen detected, logging in");
-            loginToApp();
-        } else {
-            log.info("Step 2 — already logged in, skipping login");
-        }
-    }
-
-    @AfterClass(alwaysRun = true)
-    @Override
-    public void tearDown() {
-        try {
-            ChromeDriverManager.quitChromeDriver();
-        } finally {
-            super.tearDown();
-        }
+        settingsPage = new SettingsPage();
     }
 
     // ── Shared setup ─────────────────────────────────────────────────────────
 
     /** Steps 3-9: verify Home, trigger a call, answer it, allow camera permission. */
     private void answerCallAndReachActiveScreen(String testId) {
-        log.info("Step 3 — verifying Home screen is displayed");
-        Assert.assertTrue(homePage.isDisplayed(),
-                testId + " precondition failed: Home screen not visible — app must be logged in");
+        // triggerCallFromPanel() guarantees the full-screen incoming call UI is already
+        // displayed (retries the banner tap internally) — no need to re-check it here.
+        triggerCallFromPanel(testId);
 
-        log.info("Step 4 — calling from the web door panel");
-        doorPanel.open();
-        Assert.assertTrue(doorPanel.isLoaded(), testId + " setup failed: door panel did not load");
-        doorPanel.clickCallButton();
-
-        log.info("Step 5 — waiting for incoming call banner to appear (not accessibility-verifiable)");
-        try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
-
-        log.info("Step 6 — tapping the incoming call banner (coordinate-based, unverified)");
-        incomingCallPage.tapBannerByCoordinates();
-
-        log.info("Step 7 — waiting for full-screen call UI, then tapping Accept");
-        Assert.assertTrue(incomingCallPage.isDisplayed(),
-                testId + " setup failed: full-screen incoming call UI not visible after tapping banner — " +
-                "banner tap coordinates in IncomingCallPage may need calibration");
+        log.info("Step 7 — tapping Accept");
         incomingCallPage.tapAccept();
 
         log.info("Step 8 — allowing camera permission popup, if shown");
@@ -206,7 +179,9 @@ public class DoorZoneUnlockTests extends IOSBaseTest {
     // the lock control is gone after a single slide, rather than attempting 3 slides.
 
     @Test(priority = 1,
-          description = "TS-005-02: Tap unlock 3x in 2 seconds → only 1 API call sent (deduplication)")
+          description = "TS-005-02: Single slide removes the lock control, preventing any repeat " +
+                        "unlock attempt (deduplication) — see class doc for why this replaces the " +
+                        "tracker's literal '3 rapid slides' wording")
     @Story("US-005 Unlock Door from Video Call")
     @Severity(SeverityLevel.NORMAL)
     @Description("AC-005-B: During an active call, perform the slide-to-open gesture once. The lock " +
@@ -215,7 +190,7 @@ public class DoorZoneUnlockTests extends IOSBaseTest {
                  "is a UI-level proxy — it cannot confirm exactly one API request was sent server-side, " +
                  "since there is no iOS log-capture utility in this framework (unlike Android's " +
                  "logcat-based check).")
-    public void rapidRepeatedSlidesShowDedupFeedback() {
+    public void singleSlideRemovesLockControlPreventingRepeat() {
         log.info("Running TS-005-02");
 
         answerCallAndReachActiveScreen("TS-005-02");
@@ -270,6 +245,17 @@ public class DoorZoneUnlockTests extends IOSBaseTest {
     public void networkUnavailableDuringCallShowsErrorWithoutCrash() throws InterruptedException {
         log.info("Running TS-005-06");
 
+        String wdaUrl = config.iosWdaUrl();
+        if (!wdaUrl.contains("localhost") && !wdaUrl.contains("127.0.0.1")) {
+            throw new SkipException(
+                "TS-005-06 SKIPPED — ios.wda.url (" + wdaUrl + ") is a Wi-Fi IP, not a USB/iproxy " +
+                "tunnel. This test disables Wi-Fi mid-test; over a Wi-Fi WDA connection that kills " +
+                "the Appium session itself, so the finally block that restores connectivity never " +
+                "runs and the device is left stranded offline. Run `iproxy 8100:8100 -u <udid>` and " +
+                "set ios.wda.url=http://localhost:8100 to enable this test."
+            );
+        }
+
         answerCallAndReachActiveScreen("TS-005-06");
 
         // Captured inside try/finally but asserted on AFTER both complete — an assertion
@@ -286,9 +272,8 @@ public class DoorZoneUnlockTests extends IOSBaseTest {
                     "the rest of this test proves nothing if this isn't true first");
 
             log.info("Disabling Wi-Fi via Settings app during active call");
-            settingsPage.disableWifi();
-            Thread.sleep(2000);
-            Assert.assertFalse(settingsPage.isWifiOn(),
+            boolean wifiOnAfterDisable = settingsPage.disableWifi();
+            Assert.assertFalse(wifiOnAfterDisable,
                     "TS-005-06 precondition failed: Wi-Fi did not actually turn off — " +
                     "the rest of this test proves nothing if this isn't true first");
 
@@ -306,7 +291,8 @@ public class DoorZoneUnlockTests extends IOSBaseTest {
             settingsPage.disableAirplaneMode();
 
             log.info("Enabling Wi-Fi via Settings app");
-            settingsPage.enableWifi();
+            boolean wifiOnAfterEnable = settingsPage.enableWifi();
+            log.info("Wi-Fi on after restore: {}", wifiOnAfterEnable);
 
             log.info("Reactivating Vivo Control app to verify the Home screen after restoring connectivity");
             DriverManager.activateApp();

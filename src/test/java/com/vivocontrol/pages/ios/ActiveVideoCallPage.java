@@ -19,9 +19,11 @@ import java.util.List;
  * ActiveVideoCallPage — iOS
  *
  * Represents the active in-call screen reached after accepting the CallKit call, and
- * its door-unlock slide gesture — US-005. Mirrors Android's IncomingVideoCallPage
- * (US-006), including the W3C PointerInput slide-gesture approach (Selenium-level API,
- * works the same against IOSDriver as it does against AndroidDriver).
+ * its door-unlock slide gesture. Originally built for US-005 (mirrors Android's
+ * IncomingVideoCallPage, US-006, including the W3C PointerInput slide-gesture approach
+ * — Selenium-level API, works the same against IOSDriver as it does against
+ * AndroidDriver) — now also used by US-009 (IncomingVoipCallTests) for the accept /
+ * camera-permission / video-screen and hang-up assertions on this same screen.
  *
  * Locators confirmed via live Appium Inspector XML (2026-07-20). Two structural notes
  * vs. the Android equivalent:
@@ -77,7 +79,10 @@ public class ActiveVideoCallPage {
 
     @Step("Check if active video call screen is displayed")
     public boolean isVideoCallScreenDisplayed() {
-        boolean displayed = WaitUtil.isElementPresent(hangUpButton);
+        // Visibility-based, not just presence: the hang-up button stays in the tree
+        // (visible=false) behind the "No Internet Connection" alert — see class doc —
+        // so a bare isElementPresent() would report the screen as displayed even then.
+        boolean displayed = WaitUtil.isElementVisible(hangUpButton);
         log.info("Active video call screen displayed: {}", displayed);
         return displayed;
     }
@@ -144,7 +149,7 @@ public class ActiveVideoCallPage {
         }
     }
 
-    @Step("Wait up to 5 s for Slide-to-open to be dismissed (action triggered by full slide)")
+    @Step("Wait up to 15 s for Slide-to-open to be dismissed (action triggered by full slide)")
     public boolean isSlideActionTriggered() {
         try {
             WaitUtil.waitForInvisible(slideLockIcon);
@@ -163,7 +168,10 @@ public class ActiveVideoCallPage {
 
     @Step("Check if the video call screen's lock button is displayed (app reopened to call screen)")
     public boolean isLockButtonDisplayed() {
-        boolean displayed = WaitUtil.isElementPresent(slideLockIcon);
+        // Visibility-based, not just presence — same rationale as isVideoCallScreenDisplayed():
+        // this is exactly the state TS-005-06 probes right after dismissing the
+        // "No Internet Connection" alert, where present-but-invisible is a real possibility.
+        boolean displayed = WaitUtil.isElementVisible(slideLockIcon);
         log.info("Video call screen 'lock' button displayed: {}", displayed);
         return displayed;
     }

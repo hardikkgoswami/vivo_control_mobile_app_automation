@@ -16,7 +16,11 @@ import org.slf4j.LoggerFactory;
 import org.openqa.selenium.logging.LogEntry;
 
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -55,6 +59,91 @@ public class DriverManager {
         }
     }
 
+    // Auto-manages the USB (iproxy) tunnel that ios.wda.url now defaults to (localhost:8100)
+    // instead of the phone's Wi-Fi IP — that IP drifts on DHCP reassignment and this Mac has
+    // repeatedly been unable to reach the phone directly over Wi-Fi even when the IP itself
+    // is current (subnet mismatches). USB sidesteps all of that. Tracked here (not per-test)
+    // since it's process-level state shared across the whole JVM run.
+    private static Process iosWdaTunnelProcess;
+    private static final String[] IPROXY_CANDIDATE_PATHS = {
+            "iproxy", "/opt/homebrew/bin/iproxy", "/usr/local/bin/iproxy"
+    };
+
+    private static void ensureIosWdaTunnelRunning() {
+        String wdaUrl = config.iosWdaUrl();
+        if (wdaUrl == null || !(wdaUrl.contains("localhost") || wdaUrl.contains("127.0.0.1"))) {
+            return; // ios.wda.url points elsewhere (e.g. a Wi-Fi IP override) — nothing to tunnel
+        }
+        if (isWdaReachable(wdaUrl)) {
+            log.info("iOS WDA already reachable at {} — reusing existing tunnel/session", wdaUrl);
+            return;
+        }
+
+        String udid = config.iosUdid();
+        if (udid == null || udid.isEmpty()) {
+            log.warn("ios.wda.url is a local tunnel URL but ios.udid is not set — cannot auto-start iproxy");
+            return;
+        }
+
+        log.info("iOS WDA not reachable at {} — starting iproxy USB tunnel (8100:8100 -u {})", wdaUrl, udid);
+        Exception lastError = null;
+        for (String iproxyPath : IPROXY_CANDIDATE_PATHS) {
+            try {
+                ProcessBuilder pb = new ProcessBuilder(iproxyPath, "8100:8100", "-u", udid);
+                pb.redirectErrorStream(true);
+                pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+                iosWdaTunnelProcess = pb.start();
+                Process startedProcess = iosWdaTunnelProcess;
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    if (startedProcess.isAlive()) {
+                        startedProcess.destroy();
+                    }
+                }));
+                lastError = null;
+                break;
+            } catch (Exception e) {
+                lastError = e;
+            }
+        }
+        if (lastError != null) {
+            throw new RuntimeException(
+                    "Could not start iproxy (tried: " + String.join(", ", IPROXY_CANDIDATE_PATHS) + ") — " +
+                    "is libimobiledevice installed? (brew install libimobiledevice)", lastError);
+        }
+
+        long deadline = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < deadline) {
+            if (isWdaReachable(wdaUrl)) {
+                log.info("iproxy tunnel up — WDA reachable at {}", wdaUrl);
+                return;
+            }
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        log.warn("iproxy tunnel started but WDA at {} did not become reachable within 15s — " +
+                "is WebDriverAgentRunner actually running on the device? Proceeding anyway.", wdaUrl);
+    }
+
+    private static boolean isWdaReachable(String baseUrl) {
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofMillis(800))
+                    .build();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(baseUrl + "/status"))
+                    .timeout(Duration.ofMillis(800))
+                    .GET()
+                    .build();
+            HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            return response.statusCode() == 200;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static AndroidDriver createAndroidDriver() throws MalformedURLException {
         String appPath = config.appPath();
         if (!appPath.startsWith("/")) {
@@ -79,6 +168,8 @@ public class DriverManager {
     }
 
     private static IOSDriver createIosDriver() throws MalformedURLException {
+        ensureIosWdaTunnelRunning();
+
         XCUITestOptions options = new XCUITestOptions()
                 .setPlatformName("iOS")
                 .setDeviceName(config.iosDeviceName())

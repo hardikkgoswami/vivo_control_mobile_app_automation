@@ -1,18 +1,9 @@
 package com.vivocontrol.tests.ios.incomingcall;
 
-import com.vivocontrol.base.ChromeDriverManager;
 import com.vivocontrol.base.DriverManager;
-import com.vivocontrol.base.IOSBaseTest;
-import com.vivocontrol.pages.ios.ActiveVideoCallPage;
-import com.vivocontrol.pages.ios.HomePage;
-import com.vivocontrol.pages.ios.IncomingCallPage;
-import com.vivocontrol.pages.ios.PhoneLoginPage;
-import com.vivocontrol.pages.web.DoorPanelPage;
+import com.vivocontrol.base.IOSCallFlowBaseTest;
 import io.qameta.allure.*;
 import org.testng.Assert;
-import org.testng.annotations.AfterClass;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 /**
@@ -81,71 +72,11 @@ import org.testng.annotations.Test;
  */
 @Epic("Vivo Control iOS")
 @Feature("US-009 — Receive Incoming VoIP Call")
-public class IncomingVoipCallTests extends IOSBaseTest {
+public class IncomingVoipCallTests extends IOSCallFlowBaseTest {
 
-    private HomePage         homePage;
-    private IncomingCallPage incomingCallPage;
-    private ActiveVideoCallPage activeCallPage;
-    private DoorPanelPage    doorPanel;
-
-    // ── Setup / Teardown ─────────────────────────────────────────────────────
-
-    @BeforeClass(alwaysRun = true)
-    @Override
-    public void setUp() {
-        super.setUp();
-        homePage         = new HomePage();
-        incomingCallPage = new IncomingCallPage();
-        activeCallPage   = new ActiveVideoCallPage();
-        if (new PhoneLoginPage().isDisplayed(5)) {
-            loginToApp();
-        }
-        ChromeDriverManager.initChromeDriver();
-        doorPanel = new DoorPanelPage();
-    }
-
-    @BeforeMethod(alwaysRun = true)
-    @Override
-    public void resetBeforeEachTest() {
-        log.info("Step 1 — launching app");
-        DriverManager.activateApp();
-        if (!homePage.isDisplayed()) {
-            log.info("Step 2 — login screen detected, logging in");
-            loginToApp();
-        } else {
-            log.info("Step 2 — already logged in, skipping login");
-        }
-    }
-
-    @AfterClass(alwaysRun = true)
-    @Override
-    public void tearDown() {
-        try {
-            ChromeDriverManager.quitChromeDriver();
-        } finally {
-            super.tearDown();
-        }
-    }
-
-    // ── Shared setup ─────────────────────────────────────────────────────────
-
-    /** Verifies Home, then triggers a call from the web door panel and taps the banner. */
-    private void triggerCallFromPanel(String testId) {
-        log.info("Verifying Home screen is displayed");
-        Assert.assertTrue(homePage.isDisplayed(),
-                testId + " precondition failed: Home screen not visible — app must be logged in");
-
-        log.info("Calling from the web door panel");
-        doorPanel.open();
-        Assert.assertTrue(doorPanel.isLoaded(), testId + " setup failed: door panel did not load");
-        doorPanel.clickCallButton();
-
-        log.info("Waiting for incoming call banner to appear (not accessibility-verifiable)");
-        try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
-
-        log.info("Tapping the incoming call banner (coordinate-based, unverified)");
-        incomingCallPage.tapBannerByCoordinates();
-    }
+    // homePage/incomingCallPage/activeCallPage/doorPanel + setUp/resetBeforeEachTest/
+    // captureOnFailure/tearDown/triggerCallFromPanel are all inherited from
+    // IOSCallFlowBaseTest — nothing class-specific to add here.
 
     // ── TS-009-01 ────────────────────────────────────────────────────────────
     // AC-009-A: VoIP push triggers CallKit UI with the caller's label.
@@ -160,11 +91,9 @@ public class IncomingVoipCallTests extends IOSBaseTest {
     public void voipPushShowsCallKitUiWithCallerName() {
         log.info("Running TS-009-01");
 
+        // triggerCallFromPanel() guarantees the full-screen incoming call UI is already
+        // displayed (retries the banner tap internally) — no need to re-check it here.
         triggerCallFromPanel("TS-009-01");
-
-        log.info("Verifying full-screen CallKit incoming call UI is displayed");
-        Assert.assertTrue(incomingCallPage.isDisplayed(),
-                "TS-009-01: full-screen incoming call UI must be displayed after VoIP push");
 
         String callerLabel = incomingCallPage.getCallerLabelText();
         log.info("Caller label text on incoming call UI: '{}'", callerLabel);
@@ -194,13 +123,11 @@ public class IncomingVoipCallTests extends IOSBaseTest {
     public void acceptCallShowsVideoScreen() {
         log.info("Running TS-009-02");
 
+        // triggerCallFromPanel() guarantees the full-screen incoming call UI is already
+        // displayed (retries the banner tap internally) — no need to re-check it here.
         triggerCallFromPanel("TS-009-02");
 
-        Assert.assertTrue(incomingCallPage.isDisplayed(),
-                "TS-009-02: full-screen incoming call UI must be displayed after VoIP push");
-
         log.info("Tapping Accept");
-        long acceptedAtMs = System.currentTimeMillis();
         incomingCallPage.tapAccept();
 
         log.info("Allowing camera permission popup, if shown");
@@ -208,12 +135,21 @@ public class IncomingVoipCallTests extends IOSBaseTest {
             activeCallPage.allowCameraPermission();
         }
 
+        // Timed from here, not from Accept: isCameraPermissionAlertDisplayed() goes
+        // through a bare findElement() (WaitUtil.isElementPresent()), which burns the
+        // full implicit.wait (10s) when the alert is absent — counting that against
+        // AC-009-B's 5s render budget would make the logged value not actually a render
+        // time. This starts the clock once permission-handling is done, so it only
+        // measures the video screen's own appearance.
+        long renderStartMs = System.currentTimeMillis();
+
         log.info("Verifying video call screen is active");
         Assert.assertTrue(activeCallPage.isVideoCallScreenDisplayed(),
                 "TS-009-02: active video call screen must be displayed after accepting");
 
-        long renderMs = System.currentTimeMillis() - acceptedAtMs;
-        log.info("Video call screen rendered {} ms after Accept (AC-009-B budget: 5000 ms)", renderMs);
+        long renderMs = System.currentTimeMillis() - renderStartMs;
+        log.info("Video call screen rendered {} ms after camera-permission handling completed " +
+                "(AC-009-B budget: 5000 ms)", renderMs);
         if (renderMs > 5000) {
             log.warn("Video call screen took {} ms to render, exceeding AC-009-B's 5 s budget", renderMs);
         }
@@ -241,10 +177,9 @@ public class IncomingVoipCallTests extends IOSBaseTest {
     public void declineCallShowsNoVideoScreenAndClearsRingingOnPanel() {
         log.info("Running TS-009-03");
 
+        // triggerCallFromPanel() guarantees the full-screen incoming call UI is already
+        // displayed (retries the banner tap internally) — no need to re-check it here.
         triggerCallFromPanel("TS-009-03");
-
-        Assert.assertTrue(incomingCallPage.isDisplayed(),
-                "TS-009-03: full-screen incoming call UI must be displayed after VoIP push");
 
         log.info("Tapping Decline");
         incomingCallPage.tapDecline();
@@ -281,16 +216,11 @@ public class IncomingVoipCallTests extends IOSBaseTest {
         Assert.assertTrue(doorPanel.isLoaded(), "TS-009-05 setup failed: door panel did not load");
         doorPanel.clickCallButton();
 
-        log.info("Waiting for the VoIP push to relaunch the app and the incoming call banner to appear");
-        try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
-
-        log.info("Tapping the incoming call banner (coordinate-based, unverified for the killed-app case)");
-        incomingCallPage.tapBannerByCoordinates();
-
-        log.info("Verifying full-screen CallKit incoming call UI is displayed after relaunch");
-        Assert.assertTrue(incomingCallPage.isDisplayed(),
-                "TS-009-05: full-screen incoming call UI must be displayed after a VoIP push relaunches " +
-                "the killed app");
+        // Retries the wait+tap+check cycle (same as triggerCallFromPanel()) rather than a
+        // single fixed-delay blind tap — VOIP push delivery timing varies enough that one
+        // attempt sometimes lands before the banner has rendered, missing it entirely.
+        // Also guarantees incomingCallPage.isDisplayed() is true by the time this returns.
+        tapBannerUntilCallKitAppears("TS-009-05");
 
         log.info("Declining to leave the device in a stable state for the next test");
         incomingCallPage.tapDecline();

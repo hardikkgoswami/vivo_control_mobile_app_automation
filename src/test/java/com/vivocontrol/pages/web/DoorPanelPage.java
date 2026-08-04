@@ -145,6 +145,18 @@ public class DoorPanelPage {
         }
     }
 
+    // Non-waiting presence check — unlike isRingingClearedOnPanel() (which waits for the
+    // Cancel button to disappear), this is a one-shot check for cleanup code that needs to
+    // know whether there's actually a ringing call to cancel before calling
+    // clickCancelButton(), which otherwise burns its full wait timeout when there's
+    // nothing to click (e.g. a call that already ended normally).
+    @Step("Check whether the panel is currently showing the ringing/Cancel state (no wait)")
+    public boolean isCallRinging() {
+        boolean ringing = !driver.findElements(cancelCallButton).isEmpty();
+        log.info("Door panel ringing state (Cancel button present): {}", ringing);
+        return ringing;
+    }
+
     /**
      * Proxy signal for TS-009-03 (decline on the phone). Confirmed via a live run
      * (2026-07-23): the panel shows "Calling..." + a Cancel button while ringing; there
