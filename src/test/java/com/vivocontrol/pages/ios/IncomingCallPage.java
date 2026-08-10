@@ -72,7 +72,7 @@ public class IncomingCallPage {
 
     // US-011 / AC-011-D — a standard iOS alert-style banner would surface as an
     // XCUIElementTypeAlert in the tree; VoIP pushes are delivered directly to
-    // PushKit and never raise one. Not yet confirmed live on this device.
+    // PushKit and never raise one. Confirmed via live run (2026-08-10).
     private final By systemAlert = By.xpath("//XCUIElementTypeAlert");
 
     // ── Actions ──────────────────────────────────────────────────────────────

@@ -51,10 +51,9 @@ import org.testng.annotations.Test;
  * IncomingCallPage.isDisplayed(), already proven in TS-009-01. AC-011-D's "no alert,
  * banner, or badge" is also largely an OS/PushKit guarantee for VoIP pushes rather than
  * app-controlled behavior, so this test is best read as a smoke check on that contract,
- * not a deep app-logic test. NOT YET VERIFIED on a real device — the alert-presence
+ * not a deep app-logic test. Confirmed via live run (2026-08-10) — the alert-presence
  * check via findElements(By.xpath("//XCUIElementTypeAlert")) is a new pattern for this
- * suite (no prior class queries elements this way) and needs a live run to confirm
- * the locator and timing hold up.
+ * suite (no prior class queried elements this way), and the locator and timing hold up.
  *
  * TS-011-05 is PARTIAL by design: it can only prove the "no crash" half of the AC.
  * "Registration not attempted" hits the same client-observability gap as TS-011-01 —

@@ -52,9 +52,9 @@ import java.util.Map;
  * which — like "mobile: alert" — talks to WDA's alert-specific endpoint rather than
  * the element tree, so it isn't subject to the same active-app scoping issue.
  *
- * NOT YET run against the device with this fix — the original xpath approach's
- * failure is confirmed live (2026-08-07); this rewrite addresses the confirmed root
- * cause per Appium's own docs, but the fix itself has not yet been re-run.
+ * The original xpath approach's failure is confirmed live (2026-08-07); this rewrite
+ * addresses the confirmed root cause per Appium's own docs, and the fix itself is
+ * confirmed via live run (2026-08-10).
  */
 public class PermissionDialogPage {
 

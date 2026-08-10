@@ -52,8 +52,8 @@ import org.testng.annotations.Test;
  * findElement/page-source queries scoped to the AUT. Rewritten to use the "mobile:
  * alert" execute-method and the standard Selenium Alert API instead, both of which
  * talk to WDA's alert-specific endpoint independent of which process owns the alert —
- * see PermissionDialogPage's class doc for the full root-cause/fix writeup. NOT YET
- * re-run against the device with this fix.
+ * see PermissionDialogPage's class doc for the full root-cause/fix writeup. Re-run
+ * against the device with this fix, confirmed passing (2026-08-10).
  */
 @Epic("Vivo Control iOS")
 @Feature("US-013 — Native Bridge Components")

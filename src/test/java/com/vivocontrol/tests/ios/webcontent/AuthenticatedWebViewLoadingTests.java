@@ -66,8 +66,7 @@ import org.testng.annotations.Test;
  * same unnamed-link-by-position pattern HomePage already documents for its nav links).
  * That capture shows a confirmed "Digital Passes" header and a real back-link element
  * (see WebContentPage's class doc for the exact derivation) — this test now uses those
- * directly instead of guessing. NOT YET run against the device — confirmed by
- * structure, not yet by a passing test.
+ * directly instead of guessing. Confirmed via live run (2026-08-10).
  *
  * TS-012-05 reuses the exact SettingsPage Airplane-Mode + Wi-Fi-off pattern already
  * proven in DoorZoneUnlockTests' TS-005-06 (Settings-app UI toggle, not
@@ -78,8 +77,9 @@ import org.testng.annotations.Test;
  * the same WDA-tunnel requirement as TS-005-06: disabling Wi-Fi mid-test over a
  * Wi-Fi-based WDA connection would kill the Appium session itself before the finally
  * block can restore connectivity, so this test self-skips via SkipException unless
- * ios.wda.url points at a USB/iproxy tunnel (localhost/127.0.0.1). NOT YET VERIFIED
- * live — this is the first time this pattern is applied outside an active video call.
+ * ios.wda.url points at a USB/iproxy tunnel (localhost/127.0.0.1). Confirmed via live
+ * run (2026-08-10) over a USB/iproxy tunnel — this is the first time this pattern is
+ * applied outside an active video call.
  */
 @Epic("Vivo Control iOS")
 @Feature("US-012 — Authenticated WebView Loading")
@@ -160,7 +160,7 @@ public class AuthenticatedWebViewLoadingTests extends IOSBaseTest {
     @Description("AC-012-B: From Home, tap bottom nav tab 2 and verify the Digital Passes screen opens. " +
                  "Tap the back link and verify Home's authenticated content (welcome text, Unit 1, Front " +
                  "Door) is displayed again. Locators confirmed via a live page source capture of the " +
-                 "Digital Passes screen — NOT YET run against the device.")
+                 "Digital Passes screen, and via a passing live run (2026-08-10).")
     public void navigateToDetailThenBackShowsPreviousPage() {
         log.info("Running TS-012-02");
 
