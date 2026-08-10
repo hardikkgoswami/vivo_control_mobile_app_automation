@@ -288,6 +288,18 @@ public class DriverManager {
         }
     }
 
+    // US-013 / TS-013-01 — "mobile: resetPermission" is a distinct WDA command from
+    // "mobile: clearApp" (used by resetApp() above): it works on real devices as well
+    // as simulators (Xcode SDK 11.4+), reverting only this app's camera/microphone TCC
+    // decision so the native "Would Like to Access..." dialog is shown again on the
+    // next request — without a full app reinstall or device-wide privacy reset.
+    public static void resetIosCameraAndMicrophonePermissions() {
+        IOSDriver ios = (IOSDriver) driverThread.get();
+        ios.executeScript("mobile: resetPermission", Map.of("service", "camera"));
+        ios.executeScript("mobile: resetPermission", Map.of("service", "microphone"));
+        log.info("Camera and microphone permissions reset — next request will show the native dialog");
+    }
+
     public static void grantRuntimePermissions() {
         AndroidDriver android = (AndroidDriver) driverThread.get();
         List<String> permissions = Arrays.asList(

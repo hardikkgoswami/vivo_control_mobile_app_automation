@@ -34,6 +34,25 @@ import java.util.List;
  *     inside one unnamed container, not two separate handle elements like Android's
  *     ivLockIcon/ivGrayLock — so performSlideGesture() computes the end point from the
  *     lock button's parent container width instead of a second track-end element.
+ *
+ * US-010 addendum (2026-07-27): added camera/mute/speaker/timer/connection-state
+ * controls for US-010 — Video Call Controls.
+ *
+ * US-010 locators confirmed (2026-07-30) via three live Appium Inspector XML
+ * captures — camera-on, camera-off, and all-toggles-enabled: camera toggle,
+ * mute toggle, and speaker toggle all change their accessibility NAME (not just
+ * value/trait) per state, so all three are matched by prefix rather than a fixed
+ * id (see field comment for the exact name pairs) — the call-duration text; and
+ * the camera-disabled placeholder (an unnamed element located structurally — see
+ * field comment). No US-010 locators remain PENDING.
+ *
+ * The camera-on capture has only ONE candidate element for both the timer and the
+ * connection-state label — the StaticText immediately following the "Visitor"
+ * label (value "00:21"/"00:55" at capture time) — so callDurationTimerLabel and
+ * connectionStateLabel currently point at the same element via a structural
+ * (sibling-based) xpath rather than its literal value, which changes every second.
+ * If a future capture shows a distinct "Connecting"/"Ringing" element during call
+ * setup, split these back into two locators.
  */
 public class ActiveVideoCallPage {
 
@@ -74,6 +93,48 @@ public class ActiveVideoCallPage {
     private final By networkErrorAlert = By.xpath("//XCUIElementTypeAlert[@name='No Internet Connection']");
     private final By networkErrorOkayButton = By.xpath(
             "//XCUIElementTypeAlert[@name='No Internet Connection']//XCUIElementTypeButton[@name='Okay']");
+
+    // US-010 controls — confirmed via live Appium Inspector XML across three
+    // captures (2026-07-30): camera-on, camera-off, and all-toggles-enabled.
+    //
+    // All three toggle buttons' accessibility names change with their state, not
+    // just a value/trait flip (same pattern as the lock/unlock button) — so all
+    // three are matched by prefix rather than a fixed id, or a fixed id would work
+    // for the first tap and then fail to find the button again on the second:
+    //   camera:  "video"          -> "video camera off"
+    //   mute:    "microphone"     -> "microphone off"
+    //   speaker: "volume highest" -> "volume low" (reflects route/level, not just
+    //            an on/off pair — prefix match is the only stable option)
+    private final By cameraToggleButton  = By.xpath("//XCUIElementTypeButton[starts-with(@name, 'video')]");
+    private final By muteButton          = By.xpath("//XCUIElementTypeButton[starts-with(@name, 'microphone')]");
+    private final By speakerToggleButton = By.xpath("//XCUIElementTypeButton[starts-with(@name, 'volume')]");
+
+    // Camera toggle icon state — exact-name (not prefix) matches so each one only
+    // matches its own state, for asserting the icon actually flipped after a tap.
+    private final By cameraToggleDisabledIcon = By.xpath("//XCUIElementTypeButton[@name='video camera off']");
+    private final By cameraToggleEnabledIcon  = By.xpath("//XCUIElementTypeButton[@name='video']");
+
+    // Internal-speaker route indicator — a fixed-name match (not a prefix) since
+    // "volume low" is the one concrete, hardware-independent state a test can
+    // deterministically drive to via a tap, regardless of whether a Bluetooth
+    // headset or wired headphones happen to be connected at run time.
+    private final By speakerInternalRouteIndicator = By.xpath("//XCUIElementTypeButton[@name='volume low']");
+
+    // The camera-disabled placeholder has no accessibility name — it's an unnamed
+    // element that only appears in the tree when the camera is off. Absolute xpath
+    // confirmed via live Appium Inspector (2026-07-30): present == camera disabled,
+    // absent == camera enabled.
+    private final By cameraDisabledPlaceholder = By.xpath(
+            "//XCUIElementTypeApplication[@name='Vivo Control']/XCUIElementTypeWindow[1]/" +
+            "XCUIElementTypeOther[2]/XCUIElementTypeOther/XCUIElementTypeOther[1]/" +
+            "XCUIElementTypeOther[2]/XCUIElementTypeOther[2]");
+
+    // Call-duration / connection-state text — same element (see class doc): the
+    // StaticText immediately following the "Visitor" label. Located structurally
+    // (not by its literal value, which changes every second).
+    private final By callDurationTimerLabel = By.xpath(
+            "//XCUIElementTypeStaticText[@name='Visitor']/following-sibling::XCUIElementTypeStaticText[1]");
+    private final By connectionStateLabel = callDurationTimerLabel;
 
     // ── Actions ──────────────────────────────────────────────────────────────
 
@@ -200,5 +261,101 @@ public class ActiveVideoCallPage {
     public void dismissNetworkErrorAlert() {
         log.info("Tapping Okay to dismiss 'No Internet Connection' alert");
         WaitUtil.waitForClickable(networkErrorOkayButton).click();
+    }
+
+    // ── US-010: Video Call Controls (camera/mute/speaker/timer) ─────────────────
+
+    @Step("Tap the camera toggle button")
+    public void tapCameraToggle() {
+        log.info("Tapping camera toggle button");
+        WaitUtil.waitForClickable(cameraToggleButton).click();
+    }
+
+    @Step("Check if the local-camera-disabled placeholder is shown")
+    public boolean isCameraDisabledPlaceholderShown() {
+        boolean displayed = WaitUtil.isElementPresent(cameraDisabledPlaceholder);
+        log.info("Camera-disabled placeholder shown: {}", displayed);
+        return displayed;
+    }
+
+    @Step("Check if the camera toggle icon shows the disabled ('video camera off') state")
+    public boolean isCameraToggleShowingDisabledIcon() {
+        boolean showing = WaitUtil.isElementPresent(cameraToggleDisabledIcon);
+        log.info("Camera toggle icon showing disabled state: {}", showing);
+        return showing;
+    }
+
+    @Step("Check if the camera toggle icon shows the enabled ('video') state")
+    public boolean isCameraToggleShowingEnabledIcon() {
+        boolean showing = WaitUtil.isElementPresent(cameraToggleEnabledIcon);
+        log.info("Camera toggle icon showing enabled state: {}", showing);
+        return showing;
+    }
+
+    @Step("Tap the mute (microphone) toggle button")
+    public void tapMuteToggle() {
+        log.info("Tapping mute toggle button");
+        WaitUtil.waitForClickable(muteButton).click();
+    }
+
+    @Step("Read the mute button's state attribute")
+    public String getMuteButtonState() {
+        try {
+            String value = ((IOSDriver) DriverManager.getDriver()).findElement(muteButton).getAttribute("label");
+            log.info("Mute button value='{}'", value);
+            return value;
+        } catch (Exception e) {
+            log.warn("Could not read mute button state: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Step("Tap the speaker toggle button")
+    public void tapSpeakerToggle() {
+        log.info("Tapping speaker toggle button");
+        WaitUtil.waitForClickable(speakerToggleButton).click();
+    }
+
+    @Step("Read the speaker toggle button's state attribute")
+    public String getSpeakerToggleState() {
+        try {
+            String value = ((IOSDriver) DriverManager.getDriver()).findElement(speakerToggleButton).getAttribute("label");
+            log.info("Speaker toggle button value='{}'", value);
+            return value;
+        } catch (Exception e) {
+            log.warn("Could not read speaker toggle state: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Step("Check if audio is routed to the internal speaker ('volume low')")
+    public boolean isAudioRoutedToInternalSpeaker() {
+        boolean routed = WaitUtil.isElementPresent(speakerInternalRouteIndicator);
+        log.info("Audio routed to internal speaker ('volume low'): {}", routed);
+        return routed;
+    }
+
+    @Step("Read the call duration timer's current text")
+    public String getCallTimerText() {
+        try {
+            String text = ((IOSDriver) DriverManager.getDriver()).findElement(callDurationTimerLabel).getText();
+            log.info("Call timer text: '{}'", text);
+            return text;
+        } catch (Exception e) {
+            log.warn("Could not read call timer text: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    @Step("Read the connection-state label's current text")
+    public String getConnectionStateText() {
+        try {
+            String text = ((IOSDriver) DriverManager.getDriver()).findElement(connectionStateLabel).getText();
+            log.info("Connection state label text: '{}'", text);
+            return text;
+        } catch (Exception e) {
+            log.warn("Could not read connection state label text: {}", e.getMessage());
+            return null;
+        }
     }
 }

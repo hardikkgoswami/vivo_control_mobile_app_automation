@@ -43,4 +43,31 @@
         </classes>
     </test>
 
+    <test name="US-010 — Video Call Controls">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.videocallcontrols.VideoCallControlsTests"/>
+        </classes>
+    </test>
+
+    <!-- ── US-011: Push Notification and Device Registration — requires Chrome + Appium running together ── -->
+    <test name="US-011 — Push Notification and Device Registration">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.pushnotification.PushNotificationAndDeviceRegistrationTests"/>
+        </classes>
+    </test>
+
+    <!-- ── US-012: Authenticated WebView Loading — TS-012-05 requires ios.wda.url to be a USB/iproxy tunnel, self-skips otherwise ── -->
+    <test name="US-012 — Authenticated WebView Loading">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.webcontent.AuthenticatedWebViewLoadingTests"/>
+        </classes>
+    </test>
+
+    <!-- ── US-013: Native Bridge Components — TS-013-01 only; requires Chrome + Appium running together ── -->
+    <test name="US-013 — Native Bridge Components">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.nativebridge.NativeBridgeComponentsTests"/>
+        </classes>
+    </test>
+
 </suite>

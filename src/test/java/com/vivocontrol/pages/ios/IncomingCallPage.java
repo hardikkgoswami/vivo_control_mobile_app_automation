@@ -70,6 +70,11 @@ public class IncomingCallPage {
     private final By remindMeButton = AppiumBy.accessibilityId("Remind Me");
     private final By callerLabel    = AppiumBy.accessibilityId("PHMarqueeView");
 
+    // US-011 / AC-011-D — a standard iOS alert-style banner would surface as an
+    // XCUIElementTypeAlert in the tree; VoIP pushes are delivered directly to
+    // PushKit and never raise one. Not yet confirmed live on this device.
+    private final By systemAlert = By.xpath("//XCUIElementTypeAlert");
+
     // ── Actions ──────────────────────────────────────────────────────────────
 
     @Step("Tap the compact in-app banner (coordinate-based — not accessibility-reachable)")
@@ -134,5 +139,13 @@ public class IncomingCallPage {
     @Step("Get caller label text on the incoming call screen")
     public String getCallerLabelText() {
         return WaitUtil.waitForVisible(callerLabel).getText();
+    }
+
+    @Step("Check whether a standard iOS alert/banner is displayed (used to confirm VoIP pushes stay silent)")
+    public boolean isStandardNotificationAlertDisplayed() {
+        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
+        boolean present = !driver.findElements(systemAlert).isEmpty();
+        log.info("Standard iOS alert element present: {}", present);
+        return present;
     }
 }

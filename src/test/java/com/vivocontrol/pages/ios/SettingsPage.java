@@ -95,6 +95,18 @@ public class SettingsPage {
     // Wi-Fi detail screen — nav bar back button, returns to the main Settings list
     private final By wifiDetailBackButton = AppiumBy.accessibilityId("Settings");
 
+    // US-011 / TS-011-05 — Settings > Notifications > Vivo Control > Allow Notifications.
+    // Neither the Notifications row (main Settings list) nor the Vivo Control row
+    // (Notifications app list) is visible without scrolling on this device — both
+    // reached via scrollDownUntilVisible() (see openAppNotificationsDetail()).
+    // notificationsRow's real `name` is the internal identifier
+    // "com.apple.settings.notifications", not the visible "Notifications" label — same
+    // name-vs-label mismatch as Airplane Mode above. All three locators confirmed via
+    // live Appium Inspector XML (2026-08-03).
+    private final By notificationsRow = By.xpath("//XCUIElementTypeButton[@name=\"com.apple.settings.notifications\"]");
+    private final By appNotificationsRow = By.xpath("//XCUIElementTypeStaticText[@name=\"com.vivo.tenant.VivoTenant\"]");
+    private final By allowNotificationsSwitch = By.xpath("//XCUIElementTypeSwitch[@name=\"Allow Notifications\"]");
+
     @Step("Open the iOS Settings app fresh (terminate + relaunch, guarantees root screen)")
     public void open() {
         // Settings.app does NOT reset navigation state on activateApp() alone — it just
@@ -238,6 +250,83 @@ public class SettingsPage {
      */
     private void tapWifiSwitch() {
         WebElement toggle = WaitUtil.waitForVisible(wifiSwitch);
+        int x = toggle.getLocation().getX() + toggle.getSize().getWidth() / 2;
+        int y = toggle.getLocation().getY() + toggle.getSize().getHeight() / 2;
+        ((IOSDriver) DriverManager.getDriver()).executeScript("mobile: tap", Map.of("x", x, "y", y));
+    }
+
+    @Step("Navigate to Settings > Notifications > Vivo Control")
+    private void openAppNotificationsDetail() {
+        open();
+
+        log.info("Scrolling down until the Notifications row is visible");
+        scrollDownUntilVisible(notificationsRow);
+        log.info("Tapping Notifications row");
+        WaitUtil.waitForClickable(notificationsRow).click();
+
+        // Polling scrollDownUntilVisible() with findElements() wasn't reliably finding
+        // the Vivo Control row (2026-08-03 live run) — switched to a fixed scroll count
+        // instead, which then lets the normal WaitUtil.waitForClickable() below find it.
+        log.info("Scrolling down 4 times to reveal the Vivo Control row");
+        scrollDown(4);
+        log.info("Tapping Vivo Control row in the Notifications list");
+        WaitUtil.waitForClickable(appNotificationsRow).click();
+    }
+
+    // mobile: scroll with a "name" predicate failed live (2026-08-03) — "'Notifications'
+    // identifier didn't match any elements". Scrolling by direction and then polling for
+    // the locator sidesteps that instead of relying on mobile: scroll's name-matching.
+    private void scrollDownUntilVisible(By locator) {
+        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
+        for (int i = 0; i < 6 && driver.findElements(locator).isEmpty(); i++) {
+            driver.executeScript("mobile: scroll", Map.of("direction", "down"));
+        }
+    }
+
+    private void scrollDown(int times) {
+        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
+        for (int i = 0; i < times; i++) {
+            driver.executeScript("mobile: scroll", Map.of("direction", "down"));
+        }
+    }
+
+    @Step("Check if Notifications permission is currently allowed for the app")
+    public boolean isNotificationPermissionAllowed() {
+        WebElement toggle = WaitUtil.waitForVisible(allowNotificationsSwitch);
+        boolean on = "1".equals(toggle.getAttribute("value"));
+        log.info("Notifications permission currently allowed: {}", on);
+        return on;
+    }
+
+    @Step("Turn off Notifications permission for the app (no-op if already off)")
+    public void disableNotificationPermission() {
+        openAppNotificationsDetail();
+        if (isNotificationPermissionAllowed()) {
+            log.info("Tapping Allow Notifications switch to turn it off");
+            tapAllowNotificationsSwitch();
+        } else {
+            log.info("Notifications permission already off — no action needed");
+        }
+    }
+
+    @Step("Turn on Notifications permission for the app (no-op if already on)")
+    public void enableNotificationPermission() {
+        openAppNotificationsDetail();
+        if (!isNotificationPermissionAllowed()) {
+            log.info("Tapping Allow Notifications switch to turn it on");
+            tapAllowNotificationsSwitch();
+        } else {
+            log.info("Notifications permission already on — no action needed");
+        }
+    }
+
+    // Locator confirmed (see field doc above), but the tap mechanism itself is NOT YET
+    // VERIFIED for this switch specifically. Defaulting to the same mobile:tap approach
+    // as tapWifiSwitch() since a plain WebElement.click() didn't register a real toggle
+    // there, and this is a similarly plain (non-nested) top-level UISwitch — revisit if
+    // a live run shows this needs the Airplane-Mode-style nested-knob workaround instead.
+    private void tapAllowNotificationsSwitch() {
+        WebElement toggle = WaitUtil.waitForVisible(allowNotificationsSwitch);
         int x = toggle.getLocation().getX() + toggle.getSize().getWidth() / 2;
         int y = toggle.getLocation().getY() + toggle.getSize().getHeight() / 2;
         ((IOSDriver) DriverManager.getDriver()).executeScript("mobile: tap", Map.of("x", x, "y", y));
