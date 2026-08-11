@@ -54,6 +54,13 @@ import org.testng.annotations.Test;
  * talk to WDA's alert-specific endpoint independent of which process owns the alert —
  * see PermissionDialogPage's class doc for the full root-cause/fix writeup. Re-run
  * against the device with this fix, confirmed passing (2026-08-10).
+ *
+ * BOTH TS-013-01 and TS-013-02 CONFIRMED PASSING on a real run (2026-08-11) — camera
+ * then microphone native permission alerts both appeared and were handled in order,
+ * and the share flow found an existing non-revoked pass, opened its details, and
+ * dismissed the native share sheet via its Close button. TS-013-02's create-pass
+ * fallback path (CreatePassPage) was NOT exercised this run — see DigitalPassPage's
+ * class doc.
  */
 @Epic("Vivo Control iOS")
 @Feature("US-013 — Native Bridge Components")
@@ -127,9 +134,14 @@ public class NativeBridgeComponentsTests extends IOSCallFlowBaseTest {
 
     // ── TS-013-02 ────────────────────────────────────────────────────────────
     // AC-013-B: web app triggers a share action via NativeBridge -> the native share
-    // sheet is presented. Flow (per user, 2026-08-07/2026-08-10): Digital Passes tab
-    // -> reuse an existing non-revoked pass if one exists, otherwise create one ->
-    // open its details -> tap Share -> verify the native share sheet appears.
+    // sheet is presented. Digital Passes/Pass Details are WebView content (see
+    // DigitalPassPage's class doc) — digitalPassPage.tapShareButton() taps the native
+    // accessibility wrapper XCUITest exposes for that WebView's Share control, which is
+    // what actually fires the NativeBridge share request this scenario is testing, not
+    // a separately-implemented native share action. Flow (per user, 2026-08-07/
+    // 2026-08-10): Digital Passes tab -> reuse an existing non-revoked pass if one
+    // exists, otherwise create one -> open its details -> tap Share -> verify the
+    // native share sheet appears.
     //
     // Submitting Create Pass navigates DIRECTLY to the new pass's own Pass Details
     // page (confirmed via live capture, 2026-08-10 — "Edit Pass"/"Revoke Pass" and

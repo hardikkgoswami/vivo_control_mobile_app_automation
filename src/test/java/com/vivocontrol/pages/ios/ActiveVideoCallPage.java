@@ -310,6 +310,28 @@ public class ActiveVideoCallPage {
         }
     }
 
+    // Polls rather than reading once (2026-08-11) — a read taken immediately after
+    // tapMuteToggle() can catch a momentarily stale accessibility snapshot (observed
+    // live: read still returned the pre-tap value under load from a preceding test's
+    // WDA activity), not because the tap itself failed. Bounds how long that read is
+    // trusted to still be "the same as before the tap" before treating it as genuinely
+    // unchanged.
+    @Step("Wait up to {timeoutSeconds}s for the mute button's state to change from '{previousState}'")
+    public String waitForMuteButtonStateChange(String previousState, int timeoutSeconds) {
+        long deadline = System.currentTimeMillis() + timeoutSeconds * 1000L;
+        String value = getMuteButtonState();
+        while (java.util.Objects.equals(value, previousState) && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            value = getMuteButtonState();
+        }
+        return value;
+    }
+
     @Step("Tap the speaker toggle button")
     public void tapSpeakerToggle() {
         log.info("Tapping speaker toggle button");

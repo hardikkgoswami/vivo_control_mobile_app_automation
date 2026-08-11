@@ -1,12 +1,14 @@
 package com.vivocontrol.utils;
 
 import com.vivocontrol.base.DriverManager;
+import io.appium.java_client.ios.IOSDriver;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
+import java.util.Map;
 
 /**
  * WaitUtil
@@ -57,6 +59,15 @@ public class WaitUtil {
                     .until(ExpectedConditions.visibilityOfElementLocated(locator)) != null;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    // Was duplicated identically in CreatePassPage and SettingsPage — moved here as the
+    // single shared implementation.
+    public static void scrollDown(int times) {
+        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
+        for (int i = 0; i < times; i++) {
+            driver.executeScript("mobile: scroll", Map.of("direction", "down"));
         }
     }
 }

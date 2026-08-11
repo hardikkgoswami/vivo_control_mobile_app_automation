@@ -1,5 +1,6 @@
 package com.vivocontrol.tests.ios.pushnotification;
 
+import com.vivocontrol.base.CallBannerUtil;
 import com.vivocontrol.base.ChromeDriverManager;
 import com.vivocontrol.base.DriverManager;
 import com.vivocontrol.base.IOSBaseTest;
@@ -193,16 +194,9 @@ public class PushNotificationAndDeviceRegistrationTests extends IOSBaseTest {
         Assert.assertFalse(incomingCallPage.isStandardNotificationAlertDisplayed(),
                 "TS-011-04: a VoIP push must not raise a standard iOS alert/banner element");
 
-        log.info("Waiting out the remainder of the delivery window before tapping the banner");
-        try { Thread.sleep(4000); } catch (InterruptedException ignored) {}
-
-        log.info("Tapping the incoming call banner (coordinate-based, unverified)");
-        incomingCallPage.tapBannerByCoordinates();
-
-        log.info("Verifying full-screen CallKit incoming call UI is displayed instead");
-        Assert.assertTrue(incomingCallPage.isDisplayed(),
-                "TS-011-04: CallKit full-screen incoming call UI must be displayed, confirming the " +
-                "VoIP push was handled silently rather than via a standard alert");
+        log.info("Waiting for the incoming call banner and tapping it, retrying up to 3x — see " +
+                "CallBannerUtil");
+        CallBannerUtil.tapBannerUntilCallKitAppears(incomingCallPage, "TS-011-04");
 
         log.info("Declining to leave the device in a stable state");
         incomingCallPage.tapDecline();
@@ -242,16 +236,10 @@ public class PushNotificationAndDeviceRegistrationTests extends IOSBaseTest {
             Assert.assertTrue(doorPanel.isLoaded(), "TS-011-05 setup failed: door panel did not load");
             doorPanel.clickCallButton();
 
-            log.info("Waiting for the VoIP push delivery window");
-            try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
-
-            log.info("Tapping the incoming call banner (coordinate-based, unverified)");
-            incomingCallPage.tapBannerByCoordinates();
-
-            log.info("Verifying the app stayed stable and reached CallKit rather than crashing");
-            Assert.assertTrue(incomingCallPage.isDisplayed(),
-                    "TS-011-05: CallKit full-screen incoming call UI must still be reachable with " +
-                    "Notifications permission denied — the app must not crash");
+            log.info("Waiting for the incoming call banner and tapping it, retrying up to 3x — see " +
+                    "CallBannerUtil. Reaching CallKit this way also confirms the app stayed stable " +
+                    "rather than crashing.");
+            CallBannerUtil.tapBannerUntilCallKitAppears(incomingCallPage, "TS-011-05");
 
             log.info("Declining to leave the device in a stable state");
             incomingCallPage.tapDecline();

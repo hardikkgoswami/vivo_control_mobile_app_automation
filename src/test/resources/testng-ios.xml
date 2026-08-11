@@ -63,7 +63,7 @@
         </classes>
     </test>
 
-    <!-- ── US-013: Native Bridge Components — TS-013-01 only; requires Chrome + Appium running together ── -->
+    <!-- ── US-013: Native Bridge Components — TS-013-01/02 (both confirmed live 2026-08-11); requires Chrome + Appium running together ── -->
     <test name="US-013 — Native Bridge Components">
         <classes>
             <class name="com.vivocontrol.tests.ios.nativebridge.NativeBridgeComponentsTests"/>

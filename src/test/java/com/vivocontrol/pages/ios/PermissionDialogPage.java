@@ -90,6 +90,7 @@ public class PermissionDialogPage {
             Object result = driver.executeScript("mobile: alert", Map.of("action", "getButtons"));
             return result instanceof List ? (List<String>) result : List.of();
         } catch (Exception e) {
+            log.debug("No native system alert present (getButtons threw): {}", e.getMessage());
             return List.of();
         }
     }
@@ -125,12 +126,5 @@ public class PermissionDialogPage {
         log.info("Tapping 'Allow' on native system alert via 'mobile: alert'");
         IOSDriver driver = (IOSDriver) DriverManager.getDriver();
         driver.executeScript("mobile: alert", Map.of("action", "accept", "buttonLabel", "Allow"));
-    }
-
-    @Step("Tap 'Don't Allow' on the currently displayed native system alert via 'mobile: alert'")
-    public void denySystemAlert() {
-        log.info("Tapping 'Don't Allow' on native system alert via 'mobile: alert'");
-        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
-        driver.executeScript("mobile: alert", Map.of("action", "accept", "buttonLabel", "Don't Allow"));
     }
 }

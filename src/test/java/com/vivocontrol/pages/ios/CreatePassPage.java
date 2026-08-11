@@ -1,9 +1,7 @@
 package com.vivocontrol.pages.ios;
 
-import com.vivocontrol.base.DriverManager;
 import com.vivocontrol.utils.WaitUtil;
 import io.appium.java_client.AppiumBy;
-import io.appium.java_client.ios.IOSDriver;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
 import org.slf4j.Logger;
@@ -13,7 +11,6 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * CreatePassPage — iOS
@@ -33,7 +30,15 @@ import java.util.Map;
  * Selecting "Full Day" swaps the form's schedule fields from "One Time"'s Start
  * Date/Time + Duration buttons to a Start Date/End Date pair — endDateField only
  * exists in the tree once Full Day is selected, so selectFullDaySchedule() must run
- * before selectEndDateAsNextMonthLastDay().
+ * before selectEndDateAsNextMonthLastDay(). selectFullDaySchedule() taps
+ * unconditionally rather than checking-then-tapping (2026-08-11 review) — an
+ * earlier version read the toggle's "value" attribute and compared it to "1" to
+ * skip the tap if already selected, but fullDayToggle is XCUIElementTypeOther (a
+ * custom SwiftUI control), and the "1"/"0" convention that check assumed is a
+ * UISwitch behavior, unconfirmed for this element type. The only caller
+ * (TS-013-02) always hits this on a freshly opened Create Pass form where Full
+ * Day isn't pre-selected, so the idempotency check wasn't actually needed —
+ * tapping unconditionally avoids guessing at an unverified attribute.
  *
  * End Date opens a native XCUIElementTypeDatePicker in a popover (NOT a WebView/DOM
  * element — genuinely native UIKit, confirmed via live capture, 2026-08-10) with a
@@ -119,13 +124,8 @@ public class CreatePassPage {
         WaitUtil.waitForClickable(zoneToggle(zoneName)).click();
     }
 
-    @Step("Select 'Full Day' schedule type (no-op if already selected)")
+    @Step("Select 'Full Day' schedule type")
     public void selectFullDaySchedule() {
-        String value = WaitUtil.waitForVisible(fullDayToggle).getAttribute("value");
-        if ("1".equals(value)) {
-            log.info("'Full Day' schedule already selected — no action needed");
-            return;
-        }
         log.info("Tapping 'Full Day' schedule toggle");
         WaitUtil.waitForClickable(fullDayToggle).click();
     }
@@ -134,7 +134,7 @@ public class CreatePassPage {
     public void selectEndDateAsNextMonthLastDay() {
         if (!WaitUtil.isElementVisible(endDateField)) {
             log.info("End Date field not yet visible after selecting Full Day — scrolling down");
-            scrollDown(1);
+            WaitUtil.scrollDown(1);
         }
         log.info("Tapping End Date field to open the calendar picker");
         WaitUtil.waitForClickable(endDateField).click();
@@ -157,16 +157,9 @@ public class CreatePassPage {
     public void tapSubmitCreatePass() {
         if (!WaitUtil.isElementVisible(submitButton)) {
             log.info("Submit button not yet visible — scrolling down");
-            scrollDown(3);
+            WaitUtil.scrollDown(3);
         }
         log.info("Tapping Create Pass submit button");
         WaitUtil.waitForClickable(submitButton).click();
-    }
-
-    private void scrollDown(int times) {
-        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
-        for (int i = 0; i < times; i++) {
-            driver.executeScript("mobile: scroll", Map.of("direction", "down"));
-        }
     }
 }

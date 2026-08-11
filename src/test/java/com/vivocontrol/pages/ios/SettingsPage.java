@@ -268,7 +268,7 @@ public class SettingsPage {
         // the Vivo Control row (2026-08-03 live run) — switched to a fixed scroll count
         // instead, which then lets the normal WaitUtil.waitForClickable() below find it.
         log.info("Scrolling down 4 times to reveal the Vivo Control row");
-        scrollDown(4);
+        WaitUtil.scrollDown(4);
         log.info("Tapping Vivo Control row in the Notifications list");
         WaitUtil.waitForClickable(appNotificationsRow).click();
     }
@@ -279,13 +279,6 @@ public class SettingsPage {
     private void scrollDownUntilVisible(By locator) {
         IOSDriver driver = (IOSDriver) DriverManager.getDriver();
         for (int i = 0; i < 6 && driver.findElements(locator).isEmpty(); i++) {
-            driver.executeScript("mobile: scroll", Map.of("direction", "down"));
-        }
-    }
-
-    private void scrollDown(int times) {
-        IOSDriver driver = (IOSDriver) DriverManager.getDriver();
-        for (int i = 0; i < times; i++) {
             driver.executeScript("mobile: scroll", Map.of("direction", "down"));
         }
     }

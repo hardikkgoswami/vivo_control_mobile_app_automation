@@ -107,36 +107,11 @@ public abstract class IOSCallFlowBaseTest extends IOSBaseTest {
         tapBannerUntilCallKitAppears(testId);
     }
 
-    // The compact in-app banner isn't accessibility-reachable (see IncomingCallPage's
-    // class doc), so there's no locator to wait on before tapping it — only a fixed delay
-    // estimate. VOIP push delivery timing varies enough that a single fixed-delay blind
-    // tap sometimes lands before the banner has actually rendered, missing it entirely
-    // (observed live, 2026-08-04: 8s wait + tap, banner hadn't appeared yet, full-screen
-    // UI never showed within the following 30s wait). Retrying the wait+tap+check cycle
-    // absorbs that variance without paying one long fixed delay on every run regardless
-    // of how quickly the push actually arrives.
+    // Delegates to CallBannerUtil, which also backs the standalone call suites that
+    // can't extend this base class (see CallBannerUtil's class doc) — kept as a
+    // same-signature wrapper so existing callers here (triggerCallFromPanel(), plus
+    // IncomingVoipCallTests' TS-009-05) don't need to change.
     protected void tapBannerUntilCallKitAppears(String testId) {
-        int maxAttempts = 3;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            int waitSeconds = attempt == 1 ? 8 : 5;
-            log.info("Banner tap attempt {}/{} — waiting {}s before tapping", attempt, maxAttempts, waitSeconds);
-            try {
-                Thread.sleep(waitSeconds * 1000L);
-            } catch (InterruptedException ie) {
-                Thread.currentThread().interrupt();
-            }
-
-            incomingCallPage.tapBannerByCoordinates();
-
-            if (incomingCallPage.isDisplayed(10)) {
-                log.info("Full-screen incoming call UI displayed on attempt {}/{}", attempt, maxAttempts);
-                return;
-            }
-            log.warn("Full-screen incoming call UI not displayed after banner-tap attempt {}/{}",
-                    attempt, maxAttempts);
-        }
-        Assert.fail(testId + " setup failed: full-screen incoming call UI never appeared after " +
-                maxAttempts + " banner-tap attempts — banner tap coordinates in IncomingCallPage may " +
-                "need calibration, or the VOIP push never arrived");
+        CallBannerUtil.tapBannerUntilCallKitAppears(incomingCallPage, testId);
     }
 }

@@ -23,6 +23,14 @@ import java.util.List;
  * screen, can we get back" check for US-012 — this page object drives the actual
  * pass list/detail/share flow for US-013.
  *
+ * Digital Passes/Pass Details are WebView-rendered content, like the rest of this
+ * app (see NativeBridgeComponentsTests' class doc on the "native-elements-only
+ * WebView setup") — not native UIKit/SwiftUI screens. The XCUIElementType* locators
+ * throughout this class target the native accessibility wrappers XCUITest exposes
+ * for that WebView content, the same way WebContentPage's locators do; tapping
+ * shareButton is what fires the WebView's NativeBridge share request that
+ * TS-013-02 (AC-013-B) actually exercises, not a purely native share action.
+ *
  * Locators confirmed via user-supplied live page source captures (2026-08-07) of
  * three screens: the Digital Passes list (with a revoked pass line item), the Pass
  * Details screen, and Create Pass. "Create Pass" appears FOUR times in the tree with
@@ -45,15 +53,21 @@ import java.util.List;
  * header — see its field doc for why (header can be off-screen after Create Pass
  * lands scrolled to the bottom; Edit Pass also only renders for non-revoked passes).
  *
- * isShareSheetDisplayed()/dismissShareSheet() use a generic XCUIElementTypeSheet
- * match — no live capture of the actual native share sheet exists yet (unlike the
- * OS-level permission alerts in PermissionDialogPage, a UIActivityViewController is
- * presented by the app's own process, not springboard, so it's expected to appear in
- * the ordinary accessibility tree — but this hasn't been confirmed live). Flag for a
- * live capture once this runs, to replace the generic sheet check with confirmed
- * content-specific locators if AC-013-B's "correct content" needs deeper verification.
+ * isShareSheetDisplayed()/dismissShareSheet() key off "shareSheet.activity.contentView"
+ * / "header.closeButton" — accessibility identifiers, not a generic XCUIElementTypeSheet
+ * match.
  *
- * NOT YET run against the device — confirmed by structure, not yet by a passing test.
+ * CONFIRMED via live run (2026-08-11, TS-013-02, reuse-existing-pass path):
+ * isDigitalPassesScreenDisplayed(), passList/hasNonRevokedPass()/
+ * findFirstNonRevokedPassLink()/tapFirstNonRevokedPass() (found "...Valid until Sep 30,
+ * 2026 11:59 PM", confirming both the "Valid until" predicate and the /following-sibling::
+ * axis fix), isPassDetailsDisplayed() via editPassLink, tapShareButton(),
+ * isShareSheetDisplayed() and dismissShareSheet()'s Close-button branch (the
+ * swipe-down fallback branch was not exercised, since Close succeeded).
+ *
+ * NOT YET exercised live: createPassTopLink/tapCreatePassButton() — that run reused
+ * an existing non-revoked pass rather than taking the create-pass fallback path, so
+ * CreatePassPage (Full Day toggle, End Date picker, submit-scroll) remains unconfirmed.
  */
 public class DigitalPassPage {
 
@@ -67,8 +81,16 @@ public class DigitalPassPage {
     private final By createPassTopLink = By.xpath(
             "//XCUIElementTypeOther[@name='Digital Passes']/following-sibling::XCUIElementTypeLink[@name='Create Pass'][1]");
 
-    // Any pass line item — see class doc for the exclude-"Revoked" strategy.
-    private final By passList = By.xpath("//XCUIElementTypeLink[@name=\"Create Pass\"]//following-sibling::XCUIElementTypeLink");
+    // Any pass line item — see class doc for the exclude-"Revoked" strategy. The
+    // "Valid until" predicate is required, not cosmetic: without it this matches every
+    // XCUIElementTypeLink after "Create Pass" (nav links, footer links, etc.), and any
+    // one of those lacking "Revoked" in its name would be misread as a non-revoked pass.
+    // Single-slash /following-sibling:: (not //following-sibling::, which is shorthand
+    // for descendant-or-self::node()/following-sibling:: and would evaluate the axis
+    // from every descendant of the Create Pass link too, not just the link itself) —
+    // same direct-sibling pattern as createPassTopLink above.
+    private final By passList = By.xpath(
+            "//XCUIElementTypeLink[@name=\"Create Pass\"]/following-sibling::XCUIElementTypeLink[contains(@name, \"Valid until\")]");
 
     // The "Pass Details" header (top of screen) is unreliable as a screen-detection
     // signal: submitting Create Pass lands scrolled to the BOTTOM of the new pass's
@@ -82,7 +104,8 @@ public class DigitalPassPage {
     private final By editPassLink = By.xpath("//XCUIElementTypeLink[@name='Edit Pass']");
     private final By shareButton = By.xpath("//XCUIElementTypeButton[@name='Share']");
 
-    // Generic — not yet confirmed via a live capture of the actual share sheet, see class doc.
+    // Specific accessibility identifiers, not a generic XCUIElementTypeSheet match —
+    // confirmed via live run (2026-08-11), see class doc.
     private final By shareSheet = By.xpath("//XCUIElementTypeOther[@name=\"shareSheet.activity.contentView\"]");
     private final By shareSheetCloseButton = By.xpath("//XCUIElementTypeButton[@name=\"header.closeButton\"]");
 
