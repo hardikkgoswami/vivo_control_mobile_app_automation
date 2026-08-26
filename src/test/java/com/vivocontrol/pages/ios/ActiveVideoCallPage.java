@@ -298,7 +298,7 @@ public class ActiveVideoCallPage {
         WaitUtil.waitForClickable(muteButton).click();
     }
 
-    @Step("Read the mute button's state attribute")
+    @Step("Read the mute button's label")
     public String getMuteButtonState() {
         try {
             String value = ((IOSDriver) DriverManager.getDriver()).findElement(muteButton).getAttribute("label");
@@ -338,7 +338,7 @@ public class ActiveVideoCallPage {
         WaitUtil.waitForClickable(speakerToggleButton).click();
     }
 
-    @Step("Read the speaker toggle button's state attribute")
+    @Step("Read the speaker toggle button's label")
     public String getSpeakerToggleState() {
         try {
             String value = ((IOSDriver) DriverManager.getDriver()).findElement(speakerToggleButton).getAttribute("label");
@@ -348,6 +348,27 @@ public class ActiveVideoCallPage {
             log.warn("Could not read speaker toggle state: {}", e.getMessage());
             return null;
         }
+    }
+
+    // Polls rather than reading once, same reasoning as waitForMuteButtonStateChange()
+    // above — but the risk here is worse: speakerToggleButton is a starts-with(@name,
+    // 'volume') prefix match that resolves under BOTH states, so a stale accessibility
+    // snapshot read right after the tap won't throw or return a different element —
+    // it silently returns the pre-tap label text as if the read were fresh.
+    @Step("Wait for the speaker toggle button's state to change from its previous value")
+    public String waitForSpeakerToggleStateChange(String previousState, int timeoutSeconds) {
+        long deadline = System.currentTimeMillis() + timeoutSeconds * 1000L;
+        String value = getSpeakerToggleState();
+        while (java.util.Objects.equals(value, previousState) && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            value = getSpeakerToggleState();
+        }
+        return value;
     }
 
     @Step("Check if audio is routed to the internal speaker ('volume low')")

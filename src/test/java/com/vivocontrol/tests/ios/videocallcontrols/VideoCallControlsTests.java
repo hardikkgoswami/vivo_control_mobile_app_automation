@@ -390,7 +390,7 @@ public class VideoCallControlsTests extends IOSBaseTest {
 
         log.info("Tapping speaker toggle");
         activeCallPage.tapSpeakerToggle();
-        String toggledRoute = activeCallPage.getSpeakerToggleState();
+        String toggledRoute = activeCallPage.waitForSpeakerToggleStateChange(initialRoute, 5);
         log.info("Speaker toggle state after tapping: '{}'", toggledRoute);
         Assert.assertNotEquals(toggledRoute, initialRoute,
                 "TS-010-05: speaker toggle state must change after tapping");
@@ -469,12 +469,21 @@ public class VideoCallControlsTests extends IOSBaseTest {
     // on the non-internal-speaker state instead, tap again (a second tap on a 2-state
     // toggle always lands back on the other state), so the outcome is deterministic
     // regardless of which state the toggle was left in by an earlier test.
+    //
+    // Each tap is followed by waitForSpeakerToggleStateChange() (300 ms poll) rather
+    // than going straight to isAudioRoutedToInternalSpeaker() — that confirms the tap
+    // has actually landed before the routing check runs, so the check isn't left to
+    // pay out isAudioRoutedToInternalSpeaker()'s full implicit-wait timeout absorbing
+    // a stale snapshot on its own.
     private void tapSpeakerToggleUntilRoutedToInternalSpeaker(String testId) {
+        String stateBeforeTap = activeCallPage.getSpeakerToggleState();
         log.info("{}: tapping speaker toggle", testId);
         activeCallPage.tapSpeakerToggle();
+        String stateAfterTap = activeCallPage.waitForSpeakerToggleStateChange(stateBeforeTap, 5);
         if (!activeCallPage.isAudioRoutedToInternalSpeaker()) {
             log.info("{}: first tap landed on the non-internal-speaker state — tapping again", testId);
             activeCallPage.tapSpeakerToggle();
+            activeCallPage.waitForSpeakerToggleStateChange(stateAfterTap, 5);
         }
     }
 
@@ -492,7 +501,11 @@ public class VideoCallControlsTests extends IOSBaseTest {
                  "asserted — see class doc), then poll the label and verify it eventually settles into " +
                  "a running MM:SS timer. The exact 'Connecting' -> 'Ringing' ordering after that point " +
                  "is also logged as an observation, not hard-asserted, since these are fast, timing-" +
-                 "dependent transitional states.")
+                 "dependent transitional states. NOTE: connectionStateLabel and callDurationTimerLabel " +
+                 "resolve to the same element (see ActiveVideoCallPage's locator declarations), so the " +
+                 "one hard assertion here only confirms that element renders a running timer — not the " +
+                 "Connecting -> Ringing -> connected progression AC-010-F names. That progression is only " +
+                 "captured as the observation-only logging above, not verified.")
     public void connectionStateLabelProgressesToRunningTimer() {
         log.info("Running TS-010-08");
 

@@ -63,8 +63,18 @@ public class WaitUtil {
     }
 
     // Was duplicated identically in CreatePassPage and SettingsPage — moved here as the
-    // single shared implementation.
+    // single shared implementation. iOS-ONLY, unlike the rest of this platform-neutral
+    // class — "mobile: scroll" is an XCUITest command; an Android caller would need
+    // "mobile: scrollGesture" instead. The guard below turns a would-be
+    // ClassCastException at the DriverManager.getDriver() cast into a message that
+    // names the actual constraint, so an Android caller finds out why at the call site
+    // rather than off a bare cast failure.
     public static void scrollDown(int times) {
+        if (!(DriverManager.getDriver() instanceof IOSDriver)) {
+            throw new IllegalStateException(
+                    "WaitUtil.scrollDown() is iOS-only (uses the XCUITest 'mobile: scroll' command) — " +
+                    "not usable with the current driver");
+        }
         IOSDriver driver = (IOSDriver) DriverManager.getDriver();
         for (int i = 0; i < times; i++) {
             driver.executeScript("mobile: scroll", Map.of("direction", "down"));

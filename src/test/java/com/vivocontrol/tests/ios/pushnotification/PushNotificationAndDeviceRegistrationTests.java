@@ -196,7 +196,9 @@ public class PushNotificationAndDeviceRegistrationTests extends IOSBaseTest {
 
         log.info("Waiting for the incoming call banner and tapping it, retrying up to 3x — see " +
                 "CallBannerUtil");
-        CallBannerUtil.tapBannerUntilCallKitAppears(incomingCallPage, "TS-011-04");
+        CallBannerUtil.tapBannerUntilCallKitAppears(incomingCallPage, "TS-011-04",
+                "TS-011-04: CallKit full-screen incoming call UI never appeared after 3 banner-tap " +
+                "attempts — the VoIP push was not handled via CallKit as AC-011-D requires");
 
         log.info("Declining to leave the device in a stable state");
         incomingCallPage.tapDecline();
@@ -239,7 +241,10 @@ public class PushNotificationAndDeviceRegistrationTests extends IOSBaseTest {
             log.info("Waiting for the incoming call banner and tapping it, retrying up to 3x — see " +
                     "CallBannerUtil. Reaching CallKit this way also confirms the app stayed stable " +
                     "rather than crashing.");
-            CallBannerUtil.tapBannerUntilCallKitAppears(incomingCallPage, "TS-011-05");
+            CallBannerUtil.tapBannerUntilCallKitAppears(incomingCallPage, "TS-011-05",
+                    "TS-011-05: CallKit full-screen incoming call UI never appeared after 3 banner-tap " +
+                    "attempts with Notifications permission denied — the app failed to reach CallKit " +
+                    "(possibly crashed) rather than a banner-tap calibration issue");
 
             log.info("Declining to leave the device in a stable state");
             incomingCallPage.tapDecline();

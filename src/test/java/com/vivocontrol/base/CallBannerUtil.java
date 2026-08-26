@@ -23,6 +23,8 @@ public final class CallBannerUtil {
 
     private CallBannerUtil() {}
 
+    private static final int MAX_ATTEMPTS = 3;
+
     // The compact in-app banner isn't accessibility-reachable, so there's no locator to
     // wait on before tapping it — only a fixed delay estimate. VOIP push delivery timing
     // varies enough that a single fixed-delay blind tap sometimes lands before the banner
@@ -30,28 +32,42 @@ public final class CallBannerUtil {
     // tap, banner hadn't appeared yet, full-screen UI never showed within the following
     // 30s wait). Retrying the wait+tap+check cycle absorbs that variance without paying
     // one long fixed delay on every run regardless of how quickly the push actually arrives.
+    //
+    // Defaults to a "setup failed ... may need calibration" message, which fits the
+    // @BeforeClass-style callers (IOSCallFlowBaseTest, VideoCallControlsTests,
+    // IncomingVoipCallTests) where reaching CallKit is a precondition for the real
+    // assertions that follow. For callers where reaching CallKit IS the assertion under
+    // test (e.g. TS-011-04/05), that framing is misleading — use the overload below and
+    // supply a message that doesn't imply harness miscalibration.
     public static void tapBannerUntilCallKitAppears(IncomingCallPage incomingCallPage, String testId) {
-        int maxAttempts = 3;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+        tapBannerUntilCallKitAppears(incomingCallPage, testId,
+                testId + " setup failed: full-screen incoming call UI never appeared after " +
+                MAX_ATTEMPTS + " banner-tap attempts — banner tap coordinates in IncomingCallPage may " +
+                "need calibration, or the VOIP push never arrived");
+    }
+
+    public static void tapBannerUntilCallKitAppears(IncomingCallPage incomingCallPage, String testId,
+            String failureMessage) {
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             int waitSeconds = attempt == 1 ? 8 : 5;
-            log.info("Banner tap attempt {}/{} — waiting {}s before tapping", attempt, maxAttempts, waitSeconds);
+            log.info("Banner tap attempt {}/{} — waiting {}s before tapping", attempt, MAX_ATTEMPTS, waitSeconds);
             try {
                 Thread.sleep(waitSeconds * 1000L);
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
+                Assert.fail(testId + " interrupted while waiting to retry the banner tap (attempt "
+                        + attempt + "/" + MAX_ATTEMPTS + ")");
             }
 
             incomingCallPage.tapBannerByCoordinates();
 
             if (incomingCallPage.isDisplayed(10)) {
-                log.info("Full-screen incoming call UI displayed on attempt {}/{}", attempt, maxAttempts);
+                log.info("Full-screen incoming call UI displayed on attempt {}/{}", attempt, MAX_ATTEMPTS);
                 return;
             }
             log.warn("Full-screen incoming call UI not displayed after banner-tap attempt {}/{}",
-                    attempt, maxAttempts);
+                    attempt, MAX_ATTEMPTS);
         }
-        Assert.fail(testId + " setup failed: full-screen incoming call UI never appeared after " +
-                maxAttempts + " banner-tap attempts — banner tap coordinates in IncomingCallPage may " +
-                "need calibration, or the VOIP push never arrived");
+        Assert.fail(failureMessage);
     }
 }

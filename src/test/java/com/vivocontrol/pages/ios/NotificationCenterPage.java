@@ -24,21 +24,32 @@ import java.util.List;
  * NOT YET VERIFIED live — modeled the same way IncomingCallPage's original banner-tap
  * coordinates started as an estimate before being confirmed on a real run.
  *
- * Swipe coordinates: x is derived at call time from the driver's actual window width
- * (horizontalCenter(), 2026-08-11 — was previously a hardcoded 207, the horizontal
- * center of one specific iPhone XR's 414pt-wide screen; deriving it survives a device
- * swap instead of silently opening Control Center on a wider screen), from y=10 (just
- * below the status bar) down to y=500. Swiping from top-left/top-center opens
- * Notification Center; swiping from the top-right corner opens Control Center instead
- * — an easy mix-up to recalibrate for if this doesn't land correctly on a real run.
+ * Swipe coordinates: both x and y are derived at call time from the driver's actual
+ * window size rather than hardcoded, so this survives a device swap instead of
+ * silently landing off-screen or opening Control Center by mistake. x uses
+ * horizontalCenter() (2026-08-11 — was previously a hardcoded 207, the horizontal
+ * center of one specific iPhone XR's 414pt-wide screen). y uses scaledY() against
+ * fractions of window height (2026-08-19 — the previous hardcoded y=10/500/850 were
+ * calibrated against the iPhone XR's 896pt-tall screen; y=850 alone is off-screen on
+ * a 667pt-tall device, the same silent-failure shape the hardcoded x had). Swiping
+ * from top-left/top-center opens Notification Center; swiping from the top-right
+ * corner opens Control Center instead — an easy mix-up to recalibrate for if this
+ * doesn't land correctly on a real run.
+ *
+ * close() swipes from the bottom coordinate up to the top one (2026-08-26 — was
+ * previously swiping from the mid coordinate down to the bottom one, i.e. still
+ * downward despite being documented as a dismiss swipe; that couldn't have dismissed
+ * the overlay).
  */
 public class NotificationCenterPage {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationCenterPage.class);
 
-    private static final int SWIPE_START_Y = 10;
-    private static final int SWIPE_OPEN_END_Y  = 500;
-    private static final int SWIPE_CLOSE_END_Y = 850;
+    // Fractions of window height, calibrated against the iPhone XR's 896pt-tall screen
+    // (10/500/850 out of 896) — see class doc.
+    private static final double SWIPE_START_Y_FRACTION = 10.0 / 896;
+    private static final double SWIPE_OPEN_END_Y_FRACTION = 500.0 / 896;
+    private static final double SWIPE_CLOSE_END_Y_FRACTION = 850.0 / 896;
 
     // Notification cells surface the app's display name — matches "Vivo Control",
     // confirmed elsewhere as this app's XCUITest-visible name (see
@@ -49,17 +60,21 @@ public class NotificationCenterPage {
     @Step("Swipe down from the top of the screen to open Notification Center")
     public void open() {
         int swipeX = horizontalCenter();
+        int startY = scaledY(SWIPE_START_Y_FRACTION);
+        int endY = scaledY(SWIPE_OPEN_END_Y_FRACTION);
         log.info("Swiping down from top of screen ({}, {}) -> ({}, {}) to open Notification Center",
-                swipeX, SWIPE_START_Y, swipeX, SWIPE_OPEN_END_Y);
-        swipe(swipeX, SWIPE_START_Y, SWIPE_OPEN_END_Y);
+                swipeX, startY, swipeX, endY);
+        swipe(swipeX, startY, endY);
     }
 
     @Step("Swipe up to dismiss Notification Center")
     public void close() {
         int swipeX = horizontalCenter();
+        int startY = scaledY(SWIPE_CLOSE_END_Y_FRACTION);
+        int endY = scaledY(SWIPE_START_Y_FRACTION);
         log.info("Swiping up ({}, {}) -> ({}, {}) to dismiss Notification Center",
-                swipeX, SWIPE_OPEN_END_Y, swipeX, SWIPE_CLOSE_END_Y);
-        swipe(swipeX, SWIPE_OPEN_END_Y, SWIPE_CLOSE_END_Y);
+                swipeX, startY, swipeX, endY);
+        swipe(swipeX, startY, endY);
     }
 
     // Derived from the driver's actual window width rather than hardcoded, so this
@@ -67,6 +82,14 @@ public class NotificationCenterPage {
     // screen (2026-08-11 review).
     private int horizontalCenter() {
         return ((IOSDriver) DriverManager.getDriver()).manage().window().getSize().getWidth() / 2;
+    }
+
+    // Derived from the driver's actual window height rather than hardcoded, so this
+    // survives a device swap instead of the swipe endpoint silently landing off-screen
+    // on a shorter device (2026-08-19 review).
+    private int scaledY(double fraction) {
+        int height = ((IOSDriver) DriverManager.getDriver()).manage().window().getSize().getHeight();
+        return (int) (height * fraction);
     }
 
     @Step("Check whether a Vivo Control notification is present in Notification Center")
