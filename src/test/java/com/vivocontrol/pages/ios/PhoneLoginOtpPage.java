@@ -97,6 +97,18 @@ public class PhoneLoginOtpPage {
         return WaitUtil.isElementPresent(titleLabel);
     }
 
+    // US-014 (TS-014-05) — language-agnostic: the 6-field OTP input exists regardless
+    // of which language the screen renders in, unlike isDisplayed() above (which
+    // matches the literal English "Verify Code" accessibility id). Used to confirm
+    // the OTP screen was actually reached at all, independent of the English-vs-
+    // Spanish check TS-014-05 performs separately via isDisplayed().
+    @Step("Check if OTP input fields are present (language-agnostic)")
+    public boolean isOtpInputPresent() {
+        boolean present = !driver.findElements(otpAllFields).isEmpty();
+        log.info("OTP input fields present: {}", present);
+        return present;
+    }
+
     @Step("Get screen title text")
     public String getTitleText() {
         return WaitUtil.waitForVisible(titleLabel).getText();

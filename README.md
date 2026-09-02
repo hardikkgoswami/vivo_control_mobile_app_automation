@@ -32,7 +32,19 @@ vivocontrol-mobile-automation/
 │   │   ├── ios/                                 # iOS page objects (IOSDriver)
 │   │   │   ├── PhoneLoginPage.java
 │   │   │   ├── PhoneLoginOtpPage.java
-│   │   │   └── HomePage.java
+│   │   │   ├── HomePage.java
+│   │   │   ├── AccountPage.java
+│   │   │   ├── SettingsPage.java                # iOS Settings app — Airplane Mode / Wi-Fi toggles
+│   │   │   ├── PermissionDialogPage.java        # OS runtime permission dialogs
+│   │   │   ├── IncomingCallPage.java             # CallKit incoming call UI
+│   │   │   ├── ActiveVideoCallPage.java          # In-call controls (mute/camera/speaker/end call)
+│   │   │   ├── NotificationCenterPage.java
+│   │   │   ├── WebContentPage.java               # Hotwire WKWebView content (US-012)
+│   │   │   ├── DigitalPassPage.java              # Digital Passes tab
+│   │   │   ├── CreatePassPage.java
+│   │   │   ├── GoogleAccountChooserPage.java     # WorkOS OAuth — Google account chooser
+│   │   │   ├── WorkOSSafariPage.java             # WorkOS OAuth — Safari hand-off
+│   │   │   └── WorkOSSignInPage.java
 │   │   └── web/
 │   │       └── DoorPanelPage.java               # Web-based door panel (ChromeDriver)
 │   ├── tests/
@@ -60,10 +72,28 @@ vivocontrol-mobile-automation/
 │   │   │   └── nft/
 │   │   │       └── NonFunctionalTests.java      # NFT-02/04/08 — global regression scenarios
 │   │   ├── api/                                 # Pure REST API tests — no device/Appium needed
-│   │   │   └── TokenRefreshApiTests.java        # US-008 — REST Assured against staging auth endpoints
+│   │   │   ├── TokenRefreshApiTests.java        # US-008 — REST Assured against staging auth endpoints
+│   │   │   └── SignOutApiTests.java             # US-004 — old token rejected (401) after sign-out
 │   │   └── ios/                                 # iOS test classes
-│   │       └── auth/
-│   │           └── PhoneNumberLoginWithOtpTests.java
+│   │       ├── auth/
+│   │       │   ├── PhoneNumberLoginWithOtpTests.java  # US-001 — phone + OTP login
+│   │       │   └── EmailSignInWorkOSTests.java  # US-002 — email sign-in via WorkOS (OAuth)
+│   │       ├── signout/
+│   │       │   └── SignOutTests.java            # US-004 — logout
+│   │       ├── doorzoneunlock/
+│   │       │   └── DoorZoneUnlockTests.java     # US-005 — in-call door unlock
+│   │       ├── incomingcall/
+│   │       │   └── IncomingVoipCallTests.java   # US-009 — incoming VoIP call (CallKit)
+│   │       ├── videocallcontrols/
+│   │       │   └── VideoCallControlsTests.java  # US-010 — active call controls
+│   │       ├── pushnotification/
+│   │       │   └── PushNotificationAndDeviceRegistrationTests.java # US-011
+│   │       ├── webcontent/
+│   │       │   └── AuthenticatedWebViewLoadingTests.java # US-012 — authenticated WebView loading
+│   │       ├── nativebridge/
+│   │       │   └── NativeBridgeComponentsTests.java # US-013 — native bridge components
+│   │       └── networkerror/
+│   │           └── NetworkErrorHandlingTests.java # US-015 — network error handling
 │   └── utils/
 │       ├── WaitUtil.java                        # Centralised explicit wait helpers
 │       ├── ScreenshotUtil.java                  # Screenshot capture for Allure
@@ -75,7 +105,9 @@ vivocontrol-mobile-automation/
 │   ├── config.properties                        # All config — platform, device, app, timeouts
 │   ├── testng-android.xml                       # Main Android TestNG suite
 │   ├── testng-ios.xml                           # iOS TestNG suite
-│   └── testng-refreshtoken.xml                  # US-008 Token Refresh — API + Android UI suite
+│   ├── testng-refreshtoken.xml                  # US-008 Token Refresh — API + Android UI suite
+│   ├── testng-signout.xml                       # US-004 Logout — API + iOS UI suite
+│   └── testng-webcontent.xml                    # US-012 Web Content Navigation — gated Android suite
 └── pom.xml
 ```
 
@@ -151,6 +183,16 @@ mvn test -Dplatform=ios
 ### US-008 Token Refresh (API + Android UI suite)
 ```bash
 mvn test -Dplatform=refreshtoken
+```
+
+### US-004 Logout (API + iOS UI suite)
+```bash
+mvn test -Dplatform=signout
+```
+
+### US-012 Web Content Navigation (gated Android suite)
+```bash
+mvn test -Dplatform=webcontent
 ```
 
 ### Run a specific test class
@@ -338,19 +380,146 @@ Apply across all user stories rather than to a single US.
 
 ## Test Coverage — Vivo Control iOS (Phase 1)
 
-Locators verified from live device XML (Appium Inspector on iPhone XR, iOS 18.6).
+Locators verified from live device XML (Appium Inspector on iPhone XR, iOS 18.6). Suite: `testng-ios.xml`
+(`mvn test -Dplatform=ios`). iOS test IDs are numbered per the iOS test tracker and do not correspond
+1:1 with the Android TS-00x numbering above for the same US.
 
-| Test ID       | Description                                                        | Status   |
-|---------------|-------------------------------------------------------------------------|----------|
-| TS-001-01     | Valid phone + staging OTP -> home screen (E2E)                     | Ready    |
-| TS-001-02     | Wrong OTP -> inline error message, OTP screen stays visible        | Ready    |
-| TS-001-03     | Empty OTP -> Verify button disabled, no API call possible          | Ready    |
-| TS-001-04     | Unregistered phone -> OTP entered -> "Invalid phone number or code"| Ready    |
-| TS-001-05     | Country code picker -> selecting country updates dial prefix       | Ready    |
-| TS-001-06     | Tokens stored in iOS Keychain after login (persist across terminate)| Ready   |
-| TS-001-07     | Kill app after login, relaunch -> lands on home (token survives)   | Ready    |
-| TS-001-08     | OTP input accepts only digits (non-digits filtered by model layer) | Ready    |
-| TS-001-09     | OTP auto-advance: each digit moves focus to next field             | Ready    |
+### US-001 — Phone Number Login with OTP
+
+| Test ID     | Description                                                          | Class                        |
+|-------------|---------------------------------------------------------------------|-------------------------------|
+| TS-001-01   | Valid phone + staging OTP -> home screen (E2E)                      | PhoneNumberLoginWithOtpTests |
+| TS-001-02   | Wrong OTP -> inline error message, OTP screen stays visible          | PhoneNumberLoginWithOtpTests |
+| TS-001-03   | Empty OTP -> Verify button disabled, no API call possible            | PhoneNumberLoginWithOtpTests |
+| TS-001-04   | Unregistered phone -> OTP entered -> "Invalid phone number or code" | PhoneNumberLoginWithOtpTests |
+| TS-001-05   | Country code picker -> selecting country updates dial prefix         | PhoneNumberLoginWithOtpTests |
+| TS-001-06   | Tokens stored in iOS Keychain after login (persist across terminate) | PhoneNumberLoginWithOtpTests |
+| TS-001-07   | Kill app after login, relaunch -> lands on home (token survives)     | PhoneNumberLoginWithOtpTests |
+| TS-001-08   | OTP input accepts only digits (non-digits filtered by model layer)   | PhoneNumberLoginWithOtpTests |
+| TS-001-09   | OTP auto-advance: each digit moves focus to next field                | PhoneNumberLoginWithOtpTests |
+
+### US-002 — Email Sign-In via WorkOS (OAuth)
+
+WorkOS OAuth is broken end-to-end in the current build, so only the UI reachable before the
+OAuth hand-off is automated.
+
+| Test ID     | Description                                                          | Class                  |
+|-------------|-----------------------------------------------------------------------|--------------------------|
+| TS-002-01   | Tap "Sign in with email" -> Safari opens WorkOS URL with correct params (via Google account chooser branding) | EmailSignInWorkOSTests |
+| TS-002-03   | Cancel Safari during OAuth -> returns to login screen with no stored tokens | EmailSignInWorkOSTests |
+
+**Not automatable (OAuth flow broken, documented in `EmailSignInWorkOSTests.java`):**
+- TS-002-02 — complete OAuth flow (sign-in succeeds, tokens stored) — WorkOS OAuth does not
+  currently complete
+- TS-002-04 — deep link code exchange — same blocker
+
+### US-004 — Logout
+
+Suite: `testng-signout.xml` (`mvn test -Dplatform=signout`) — runs the API check plus the iOS UI checks.
+
+| Test ID     | Description                                                          | Class                       |
+|-------------|-----------------------------------------------------------------------|-------------------------------|
+| TS-004-01   | Trigger logout -> Keychain cleared, WebView cookies cleared, navigates to login | SignOutTests (iOS) |
+| TS-004-02   | After logout, relaunch app -> login screen shown                     | SignOutTests (iOS)          |
+| TS-004-03   | After logout, attempt API call with old token -> 401 response        | SignOutApiTests / SignOutTests (iOS delegates to the API test) |
+
+**Not automatable (documented in `SignOutTests.java`):**
+- TS-004-04 — device unregistered from backend on logout — no known endpoint to verify
+  device-registry state (same gap as Android's TS-009-04)
+
+### US-005 — Door Zone Unlock (In-Call)
+
+| Test ID     | Description                                                          | Class                 |
+|-------------|-----------------------------------------------------------------------|-------------------------|
+| TS-005-01   | Full slide unlocks door, "Access Granted!" confirmed on the door panel | DoorZoneUnlockTests (iOS) |
+| TS-005-02   | Single slide removes the lock control, preventing a repeat unlock attempt (dedup) | DoorZoneUnlockTests (iOS) |
+| TS-005-06   | Network unavailable during call -> graceful error, no crash (requires `ios.wda.url` to be a USB/iproxy tunnel, self-skips otherwise) | DoorZoneUnlockTests (iOS) |
+
+**Not automatable (documented in `DoorZoneUnlockTests.java`):**
+- TS-005-03 / TS-005-04 — server returns FILTERED / 5xx — no known backend test hook
+- TS-005-05 — expired token auto-refresh — only buildable as a pure API contract test
+
+### US-009 — Incoming VoIP Call
+
+| Test ID     | Description                                                          | Class                    |
+|-------------|-----------------------------------------------------------------------|----------------------------|
+| TS-009-01   | VoIP push received -> CallKit full-screen UI shown with caller name | IncomingVoipCallTests   |
+| TS-009-02   | Accept call -> VideoCallViewController shown, Twilio connects        | IncomingVoipCallTests   |
+| TS-009-03   | Decline call -> miss event API called, no video screen shown         | IncomingVoipCallTests   |
+| TS-009-05   | VoIP push while app is killed -> app relaunches, CallKit shown       | IncomingVoipCallTests   |
+
+**Not automatable (documented in `IncomingVoipCallTests.java`):**
+- TS-009-04 — answered on another device -> auto-dismissed — needs a second device
+- TS-009-06 — malformed payload -> not presented, error logged — no known backend hook
+- TS-009-07 — token validation succeeds before presentation — no observable outcome distinct from the happy path
+- TS-009-08 — push token registered on first launch — no client-observable network signal
+
+### US-010 — Video Call Controls
+
+| Test ID     | Description                                                          | Class                     |
+|-------------|-----------------------------------------------------------------------|------------------------------|
+| TS-010-01   | Camera toggle disables local video (placeholder shown), toggles back | VideoCallControlsTests    |
+| TS-010-02   | Mute toggle mutes (button state changes), tap again unmutes          | VideoCallControlsTests    |
+| TS-010-03   | End call dismisses the active call screen (runs last — terminates the shared call) | VideoCallControlsTests |
+| TS-010-04   | Call timer starts near 00:00 and increments over time                | VideoCallControlsTests    |
+| TS-010-05   | Speaker toggle routes audio without a connected Bluetooth device     | VideoCallControlsTests    |
+| TS-010-06   | Speaker toggle reliably routes to the internal speaker (case 1)      | VideoCallControlsTests    |
+| TS-010-07   | Speaker toggle reliably routes to the internal speaker (case 2)      | VideoCallControlsTests    |
+| TS-010-08   | Connection-state label: "Connecting" -> "Ringing" -> running timer   | VideoCallControlsTests    |
+
+### US-011 — Push Notification and Device Registration
+
+| Test ID          | Description                                                          | Class                                      |
+|-------------------|-----------------------------------------------------------------------|-----------------------------------------------|
+| TS-011-03 (PROXY)   | Unanswered VoIP call -> missed-call notification shown in Notification Center | PushNotificationAndDeviceRegistrationTests |
+| TS-011-04           | VoIP push received -> no standard alert/banner shown, CallKit used instead | PushNotificationAndDeviceRegistrationTests |
+| TS-011-05 (PARTIAL) | Notifications permission denied -> app doesn't crash                | PushNotificationAndDeviceRegistrationTests |
+| TS-011-06 (PROXY)   | Logout -> device stops receiving VoIP push                          | PushNotificationAndDeviceRegistrationTests |
+
+**Not automatable (documented in `PushNotificationAndDeviceRegistrationTests.java`):**
+- TS-011-01 — register-device API called with push+VoIP tokens on first login — not client-observable
+- TS-011-02 — APNs token rotates -> update-device API called — same observability gap, plus no way
+  to force an APNs token rotation on demand
+
+### US-012 — Authenticated WebView Loading
+
+| Test ID           | Description                                                          | Class                              |
+|--------------------|-----------------------------------------------------------------------|---------------------------------------|
+| TS-012-01 (PARTIAL) | WebView loads authenticated home content after login                | AuthenticatedWebViewLoadingTests   |
+| TS-012-02           | Navigate to Digital Passes -> tap back -> previous page shown        | AuthenticatedWebViewLoadingTests   |
+| TS-012-05           | WebView loads without network -> error shown, not a crash (requires `ios.wda.url` to be a USB/iproxy tunnel, self-skips otherwise) | AuthenticatedWebViewLoadingTests |
+
+**Not automatable (documented in `AuthenticatedWebViewLoadingTests.java`):**
+- TS-012-03 — Spanish device language sends `Accept-Language: es` header — header itself isn't
+  observable client-side
+- TS-012-04 — expired auth cookie silently refreshed and reinjected — no observable UI signal
+
+### US-013 — Native Bridge Components
+
+| Test ID     | Description                                                          | Class                          |
+|-------------|-----------------------------------------------------------------------|-----------------------------------|
+| TS-013-01   | Web requests camera permission -> iOS dialog shown, result returned to JS | NativeBridgeComponentsTests |
+| TS-013-02   | Web requests share -> native share sheet opens with correct content   | NativeBridgeComponentsTests    |
+
+**Not automatable (documented in `NativeBridgeComponentsTests.java`):**
+- TS-013-03 — App Store rating prompt — cannot be triggered outside App Store/TestFlight
+- TS-013-04 — push token delivered to JS callback — no native hook to observe
+- TS-013-05 — barcode scanner — confirmed with the user (2026-08-07) this feature doesn't exist in the app
+
+### US-015 — Network Error Handling
+
+| Test ID                | Description                                                          | Layer / Class                |
+|--------------------------|-----------------------------------------------------------------------|---------------------------------|
+| TS-015-02 (API contract) | Invalid access token -> 401; refresh with an invalid refresh_token also fails | NetworkErrorHandlingTests |
+| TS-015-03                | Device offline -> "No Internet Connection" alert shown, action blocked | NetworkErrorHandlingTests   |
+| TS-015-04                | Network recovers -> blocked content loads successfully on retry       | NetworkErrorHandlingTests    |
+| TS-015-05 (API contract) | Malformed request triggers a safe 5xx, no leaked stack trace          | NetworkErrorHandlingTests    |
+
+TS-015-03/04 share the WDA-tunnel requirement above (Wi-Fi is disabled mid-test) and self-skip
+unless `ios.wda.url` is a USB/iproxy tunnel.
+
+**Not automatable:**
+- TS-015-01 — request timeout — no reliable way to force a real network timeout on demand
 
 ---
 

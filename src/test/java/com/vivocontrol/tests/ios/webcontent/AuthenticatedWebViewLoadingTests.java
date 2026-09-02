@@ -2,7 +2,9 @@ package com.vivocontrol.tests.ios.webcontent;
 
 import com.vivocontrol.base.DriverManager;
 import com.vivocontrol.base.IOSBaseTest;
+import com.vivocontrol.pages.ios.AccountPage;
 import com.vivocontrol.pages.ios.HomePage;
+import com.vivocontrol.pages.ios.InAppLanguageSwitchingPage;
 import com.vivocontrol.pages.ios.PhoneLoginPage;
 import com.vivocontrol.pages.ios.SettingsPage;
 import com.vivocontrol.pages.ios.WebContentPage;
@@ -18,24 +20,29 @@ import org.testng.annotations.Test;
  *
  * Test suite for US-012 — Authenticated WebView Loading (P5).
  *
- * Covers (of the tracker's 5 TS-012 scenarios, these 3 are feasible black-box — see
- * below for why the other 2 aren't):
+ * Covers (of the tracker's 5 TS-012 scenarios, these 4 are feasible black-box — see
+ * below for why the remaining 1 isn't):
  *   TS-012-01 — PARTIAL — WebView loads authenticated home content after login
  *   TS-012-02 — Navigate to Digital Passes → tap back → previous page shown
+ *   TS-012-03 — PARTIAL (UI half only) — switching account language to Spanish
+ *               changes the app's rendered language
  *   TS-012-05 — WebView loads without network → error shown, not a crash
  *
+ * TS-012-03 CORRECTION (2026-08-12): the original 2026-08-05 verdict here — "app
+ * doesn't localize, nothing to automate" — was wrong. It tested *device system-
+ * language* switching, which really is a no-op for this app's rendering. What
+ * actually works, discovered while building US-014 (In-App Language Switching), is
+ * an **in-app** language toggle on the "Edit Basic Information" screen (Account →
+ * unnamed top-right profile link → English/Spanish radio toggle → Save) — that DOES
+ * change the app's rendered language, confirmed via multiple passing live runs in
+ * InAppLanguageSwitchingTests.java. So the UI-observable half of TS-012-03 is
+ * automatable after all, reusing AccountPage/InAppLanguageSwitchingPage exactly as
+ * US-014 does. The Accept-Language HTTP header itself remains permanently
+ * unobservable — no proxy/mitm/network-capture infra in this suite, same class of
+ * gap as every API-level US-011 check — so this stays PARTIAL, same shape as
+ * TS-012-01.
+ *
  * NOT automated (feasibility analysis, 2026-08-05):
- *   TS-012-03 (Spanish → Accept-Language: es header sent) — the HTTP header itself
- *   isn't observable at all (no proxy/mitm/network-capture infra in this suite, same
- *   class of gap as every API-level US-011 check), so the only viable path was a
- *   rendering-outcome proxy (does the WebView actually render Spanish text after
- *   switching the device's system language). CONFIRMED via manual check by the user
- *   (2026-08-05): switching the device language does NOT change the app's rendered
- *   language — the WebView content stays in English regardless. With no observable
- *   outcome to assert on either way (no header access, no rendering change), there's
- *   nothing left to automate here. Also avoided the elevated blast-radius risk of a
- *   system-wide language change on the shared device (every other test in this suite
- *   locates elements by English text) for a proxy that turned out not to work anyway.
  *   TS-012-04 (auth cookie expired → app silently refreshes token and reinjects
  *   cookie) — can't force "expire but silently succeed" in a controlled way, and
  *   there's no way to distinguish a silent successful refresh from nothing happening
@@ -84,6 +91,9 @@ import org.testng.annotations.Test;
 @Epic("Vivo Control iOS")
 @Feature("US-012 — Authenticated WebView Loading")
 public class AuthenticatedWebViewLoadingTests extends IOSBaseTest {
+
+    private static final String USER_INFO_HEADER_EN = "USER INFORMATION";
+    private static final String USER_INFO_HEADER_ES = "INFORMACIÓN DE USUARIO";
 
     private HomePage       homePage;
     private WebContentPage webContentPage;
@@ -186,11 +196,84 @@ public class AuthenticatedWebViewLoadingTests extends IOSBaseTest {
         log.info("TS-012-02 PASSED");
     }
 
+    // ── TS-012-03 (PARTIAL — UI half only) ──────────────────────────────────
+    // AC-012 (localization): switching the account's language to Spanish must
+    // change the app's rendered language. The Accept-Language HTTP header itself is
+    // NOT verifiable here — no proxy/mitm/network-capture infra in this suite, same
+    // permanent gap as every API-level check elsewhere (US-011, TS-015-02/05). Reuses
+    // AccountPage/InAppLanguageSwitchingPage exactly as US-014's
+    // InAppLanguageSwitchingTests does — same in-app toggle, same locators, already
+    // proven via multiple passing live runs there.
+    //
+    // Self-contained the same way TS-014-01/04 are (see
+    // feedback_verify_starting_state_before_switch_tests memory): resets to English
+    // first if the account is already Spanish, so switching to Spanish below is a
+    // genuine transition, not a no-op re-save. Always ends back in English
+    // regardless of outcome, so the rest of this suite (which locates elements by
+    // English text) isn't left in a Spanish state.
+
+    @Test(priority = 2,
+          description = "TS-012-03 (PARTIAL): switching account language to Spanish changes rendered UI language")
+    @Story("US-012 Authenticated WebView Loading")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("PARTIAL — proves only that switching the account's language to Spanish (via the " +
+                 "Edit Basic Information screen's toggle) changes the app's rendered UI language, not " +
+                 "that an Accept-Language: es header is sent on API requests — that half stays " +
+                 "unverifiable (no proxy/mitm infra). Resets to English first if needed so the switch " +
+                 "is a genuine transition, then switches back to English afterward regardless of " +
+                 "outcome so later tests in this suite aren't left in a Spanish state.")
+    public void switchingToSpanishChangesRenderedLanguage() {
+        log.info("Running TS-012-03 (PARTIAL) — switch to Spanish changes rendered UI language");
+
+        Assert.assertTrue(homePage.isDisplayed(),
+                "TS-012-03 precondition failed: Home screen not visible — app must be logged in");
+
+        AccountPage accountPage = homePage.navigateToAccountScreen();
+        if (USER_INFO_HEADER_ES.equals(accountPage.getUserInfoHeaderText())) {
+            log.info("TS-012-03 — account currently Spanish, resetting to English first so the " +
+                    "switch below is a genuine transition, not a no-op");
+            InAppLanguageSwitchingPage resetPage = accountPage.navigateToEditProfile();
+            resetPage.selectEnglish();
+            accountPage = resetPage.tapSave();
+            accountPage.dismissUpdateToastIfPresent();
+            Assert.assertEquals(accountPage.getUserInfoHeaderText(), USER_INFO_HEADER_EN,
+                    "TS-012-03 precondition failed: could not reset account language to English");
+        } else {
+            log.info("TS-012-03 — account already in English, no reset needed");
+        }
+
+        log.info("TS-012-03 — switching account language to Spanish");
+        InAppLanguageSwitchingPage languagePage = accountPage.navigateToEditProfile();
+        Assert.assertTrue(languagePage.isDisplayed(),
+                "TS-012-03: Edit Basic Information screen did not open");
+        languagePage.selectSpanish();
+        accountPage = languagePage.tapSave();
+        accountPage.dismissUpdateToastIfPresent();
+
+        String headerAfterSwitch = accountPage.getUserInfoHeaderText();
+        log.info("TS-012-03 — header after switching to Spanish: '{}'", headerAfterSwitch);
+        Assert.assertEquals(headerAfterSwitch, USER_INFO_HEADER_ES,
+                "TS-012-03: switching account language to Spanish must change the rendered UI " +
+                "language (USER INFORMATION header must read INFORMACIÓN DE USUARIO)");
+
+        log.info("TS-012-03 — switching account language back to English for subsequent tests");
+        InAppLanguageSwitchingPage revertPage = accountPage.navigateToEditProfile();
+        revertPage.selectEnglish();
+        accountPage = revertPage.tapSave();
+        accountPage.dismissUpdateToastIfPresent();
+        Assert.assertEquals(accountPage.getUserInfoHeaderText(), USER_INFO_HEADER_EN,
+                "TS-012-03 cleanup failed: could not switch account language back to English — " +
+                "subsequent tests in this suite assume English UI text");
+
+        log.info("TS-012-03 PASSED (partial — see class doc) — rendered UI language changed to " +
+                "Spanish and back; Accept-Language header remains unverifiable");
+    }
+
     // ── TS-012-05 ────────────────────────────────────────────────────────────
     // AC-012 (offline handling): WebView loading without network must show an
     // appropriate error, not a crash or silent blank screen.
 
-    @Test(priority = 2,
+    @Test(priority = 3,
           description = "TS-012-05: WebView loads without network → error shown, not a crash")
     @Story("US-012 Authenticated WebView Loading")
     @Severity(SeverityLevel.NORMAL)

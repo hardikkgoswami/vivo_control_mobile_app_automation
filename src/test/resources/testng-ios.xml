@@ -56,7 +56,7 @@
         </classes>
     </test>
 
-    <!-- ── US-012: Authenticated WebView Loading — TS-012-05 requires ios.wda.url to be a USB/iproxy tunnel, self-skips otherwise ── -->
+    <!-- ── US-012: Authenticated WebView Loading — TS-012-03 (PARTIAL, UI half only) added 2026-08-12 reusing US-014's in-app language toggle; TS-012-05 requires ios.wda.url to be a USB/iproxy tunnel, self-skips otherwise ── -->
     <test name="US-012 — Authenticated WebView Loading">
         <classes>
             <class name="com.vivocontrol.tests.ios.webcontent.AuthenticatedWebViewLoadingTests"/>
@@ -67,6 +67,20 @@
     <test name="US-013 — Native Bridge Components">
         <classes>
             <class name="com.vivocontrol.tests.ios.nativebridge.NativeBridgeComponentsTests"/>
+        </classes>
+    </test>
+
+    <!-- ── US-015: Network Error Handling — TS-015-03/04 only; requires ios.wda.url to be a USB/iproxy tunnel, self-skips otherwise ── -->
+    <test name="US-015 — Network Error Handling">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.networkerror.NetworkErrorHandlingTests"/>
+        </classes>
+    </test>
+
+    <!-- ── US-014: In-App Language Switching — TS-014-01/03/04/05; TS-014-02 out of scope (no proxy tooling); TS-014-05 asserts the OTP screen must NOT stay English when Spanish is set — a real product bug, EXPECTED TO FAIL until fixed ── -->
+    <test name="US-014 — In-App Language Switching">
+        <classes>
+            <class name="com.vivocontrol.tests.ios.inapplanguageswitching.InAppLanguageSwitchingTests"/>
         </classes>
     </test>
 
