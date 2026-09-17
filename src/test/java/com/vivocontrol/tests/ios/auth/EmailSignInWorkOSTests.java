@@ -1,7 +1,9 @@
 package com.vivocontrol.tests.ios.auth;
 
 import com.vivocontrol.base.IOSBaseTest;
+import com.vivocontrol.pages.ios.AccountPage;
 import com.vivocontrol.pages.ios.GoogleAccountChooserPage;
+import com.vivocontrol.pages.ios.HomePage;
 import com.vivocontrol.pages.ios.PhoneLoginPage;
 import com.vivocontrol.pages.ios.WorkOSSafariPage;
 import com.vivocontrol.pages.ios.WorkOSSignInPage;
@@ -35,6 +37,21 @@ public class EmailSignInWorkOSTests extends IOSBaseTest {
     @BeforeMethod
     public void initLoginPage() {
         loginPage = new PhoneLoginPage();
+
+        // Scoped to this class only — not resetBeforeEachTest(), which is shared
+        // across every test class that extends it. navigateToGoogleAccountChooser()
+        // below asserts loginPage.isDisplayed() as its first step, but nothing
+        // guarantees the app starts logged out: DriverManager.resetApp() relaunches
+        // without clearing app data, so a session left behind by an earlier test in
+        // the same run (e.g. PhoneNumberLoginWithOtpTests) lands this suite on Home
+        // instead. If Home is displayed, sign out first so every test here genuinely
+        // starts from the Phone Login screen.
+        if (new HomePage().isDisplayed()) {
+            log.info("Already logged in — signing out so this suite starts on the Phone Login screen");
+            AccountPage accountPage = new HomePage().navigateToAccountScreen();
+            accountPage.tapSignOutButton();
+            loginPage = accountPage.confirmSignOut();
+        }
     }
 
     /** Phone Login → "Sign in with email" → "Continue with Google" → Google account chooser. */

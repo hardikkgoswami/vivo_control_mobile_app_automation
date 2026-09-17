@@ -48,6 +48,7 @@ public class GoogleAccountChooserPage {
                     ExpectedConditions.visibilityOfElementLocated(emailOrPhoneField)));
             displayed = true;
         } catch (Exception e) {
+            log.debug("Google sign-in screen not displayed within wait", e);
             displayed = false;
         }
         log.info("Google sign-in screen displayed: {}", displayed);
@@ -61,6 +62,7 @@ public class GoogleAccountChooserPage {
             WaitUtil.waitForVisible(workOsBrandingText);
             displayed = true;
         } catch (Exception e) {
+            log.debug("WorkOS branding not displayed within wait", e);
             displayed = false;
         }
         log.info("WorkOS branding displayed on account chooser: {}", displayed);

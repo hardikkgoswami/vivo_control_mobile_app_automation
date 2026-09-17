@@ -194,7 +194,7 @@ public class NetworkErrorHandlingTests extends IOSBaseTest {
         log.info("Running TS-015-03 + TS-015-04");
 
         String wdaUrl = config.iosWdaUrl();
-        if (!wdaUrl.contains("localhost") && !wdaUrl.contains("127.0.0.1") && !wdaUrl.contains("192.168.68.115")) {
+        if (!wdaUrl.contains("localhost") && !wdaUrl.contains("127.0.0.1")) {
             throw new SkipException(
                 "TS-015-03/04 SKIPPED — ios.wda.url (" + wdaUrl + ") is a Wi-Fi IP, not a USB/iproxy " +
                 "tunnel. This test disables Wi-Fi mid-test; over a Wi-Fi WDA connection that kills " +
@@ -267,24 +267,29 @@ public class NetworkErrorHandlingTests extends IOSBaseTest {
     // ── TS-015-05 ────────────────────────────────────────────────────────────
 
     @Test(priority = 2, groups = "api-networkerror",
-          description = "TS-015-05 (API contract): malformed request triggers a safe 5xx, not a leaked stack trace")
+          description = "TS-015-05 (API contract): malformed request is rejected, not a leaked stack trace")
     @Story("US-015 — Network Error Handling")
     @Severity(SeverityLevel.NORMAL)
     @Description(
         "API CONTRACT TEST — proves the server-side half of TS-015-05 only: that a genuinely " +
         "malformed request (wrong JSON type for phone_number — an array where a string is expected) " +
-        "triggers a real HTTP 5xx, and the response body is a safe generic error page — no stack " +
-        "trace or internal exception detail leaked. Confirmed reproducible 3/3 live attempts before " +
-        "writing this test. Does NOT prove the app's own UI shows a friendly message for a 5xx: this " +
+        "is rejected with a 4xx/5xx, and the response body is a safe generic error page — no stack " +
+        "trace or internal exception detail leaked. Asserts >=400 rather than a specific status " +
+        "range on purpose: the endpoint currently returns a 5xx for this malformed input, which is " +
+        "itself a latent bug (malformed client input should be a 400, not a server error) — worth " +
+        "filing separately, but NOT something this test should encode as the required contract, or " +
+        "hardening the endpoint to validate properly and return 400 would turn this test red for " +
+        "the server doing the right thing. Confirmed reproducible 3/3 live attempts before writing " +
+        "this test. Does NOT prove the app's own UI shows a friendly message for this response: this " +
         "exact malformed body isn't something the real app would ever construct itself (it always " +
         "sends phone_number as a string), so there's no way to drive the app into this exact state " +
         "and observe its rendered UI. " +
         "Step 1 — POST /api/v1/auth/phone with phone_number as an array instead of a string. " +
-        "Expect HTTP 5xx. Step 2 — confirm the response body contains no stack trace or raw " +
-        "exception class name."
+        "Expect the request to be rejected (HTTP >=400). Step 2 — confirm the response body " +
+        "contains no stack trace or raw exception class name, regardless of status code."
     )
     public void malformedRequestTriggersSafeServerError() {
-        log.info("Running TS-015-05 (API contract) — malformed phone_number triggers a safe 5xx");
+        log.info("Running TS-015-05 (API contract) — malformed phone_number is safely rejected");
 
         RestAssured.baseURI = API_BASE_URL;
 
@@ -300,10 +305,10 @@ public class NetworkErrorHandlingTests extends IOSBaseTest {
                 .extract().response();
 
         log.info("Response: {}", safeApiSummary(response));
-        Assert.assertTrue(response.statusCode() >= 500 && response.statusCode() < 600,
-            "TS-015-05 Step 1 failed: expected HTTP 5xx for malformed phone_number, got: " +
-            safeApiSummary(response));
-        log.info("TS-015-05 Step 1 PASSED — server returned HTTP {} for malformed phone_number", response.statusCode());
+        Assert.assertTrue(response.statusCode() >= 400,
+            "TS-015-05 Step 1 failed: expected the malformed phone_number request to be rejected " +
+            "(HTTP >=400), got: " + safeApiSummary(response));
+        log.info("TS-015-05 Step 1 PASSED — server rejected malformed phone_number with HTTP {}", response.statusCode());
 
         String responseBody = response.asString().toLowerCase();
         boolean leaksInternals = responseBody.contains("stacktrace") || responseBody.contains("stack trace")
@@ -314,10 +319,11 @@ public class NetworkErrorHandlingTests extends IOSBaseTest {
                 response.asString().length(), leaksInternals);
 
         Assert.assertFalse(leaksInternals,
-            "TS-015-05 Step 2 failed: 5xx response body appears to leak internal implementation " +
-            "detail (stack trace/exception class name) instead of showing a safe generic error");
+            "TS-015-05 Step 2 failed: rejected-request response body appears to leak internal " +
+            "implementation detail (stack trace/exception class name) instead of showing a safe " +
+            "generic error");
 
-        log.info("TS-015-05 PASSED — malformed request triggered HTTP {} with no leaked internal detail",
+        log.info("TS-015-05 PASSED — malformed request rejected with HTTP {} and no leaked internal detail",
                 response.statusCode());
     }
 

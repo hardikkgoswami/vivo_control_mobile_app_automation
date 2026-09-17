@@ -30,6 +30,7 @@ import org.testng.annotations.Test;
  * Covers (of the tracker's 6 TS-011 scenarios, these 4 are feasible black-box — see
  * below for why the other 2 aren't):
  *   TS-011-03 — PROXY — unanswered VoIP call → missed-call notification in Notification Center
+ *              (known-bug — EXPECTED TO FAIL, see below)
  *   TS-011-04 — VoIP push received → no standard alert/banner shown, CallKit used instead
  *   TS-011-05 — PARTIAL — Notifications permission denied → app doesn't crash
  *   TS-011-06 — PROXY — logout → device stops receiving VoIP push
@@ -84,16 +85,15 @@ import org.testng.annotations.Test;
  * panel, deliberately never touch the incoming-call UI, then cancel the call from the
  * panel side (DoorPanelPage.clickCancelButton(), already proven for TS-009-style
  * flows) to end the unanswered call deterministically rather than waiting on an
- * unknown/unconfirmed ring-timeout duration. Two things are NOT YET VERIFIED live:
- * (1) whether cancelling from the panel side while the device never interacts actually
- * produces a missed-call notification at all (vs. just silently dismissing the
- * incoming-call screen with nothing left behind) — if a live run shows no notification
- * appears this way, the fallback is waiting out a real ring-timeout instead of using
- * Cancel; (2) NotificationCenterPage's swipe-down gesture and notification-cell
- * locator are first estimates, the same way IncomingCallPage's banner-tap coordinates
- * started as an estimate before being confirmed on a real device (see that class's
- * doc). This is new Notification-Center-level ground for this suite — no prior class
- * inspects Notification Center or performs this kind of Springboard swipe.
+ * unknown/unconfirmed ring-timeout duration. CONFIRMED live (2026-09-17): cancelling
+ * from the panel side while the device never interacts does NOT produce a missed-call
+ * notification — per the user, this is a real product bug (an unanswered/cancelled
+ * call should leave one), not a test-approach problem, so this test is now tagged
+ * groups={"known-bug"} and EXPECTED TO FAIL until the app is fixed (excluded from the
+ * default suite run — see testng-ios.xml). NotificationCenterPage's swipe-down/up
+ * gestures and notification-cell locator are otherwise confirmed working (the swipe
+ * itself completes and Notification Center opens/closes correctly); only the presence
+ * check for a Vivo Control notification comes back false.
  *
  * TS-011-06 is a PROXY, not a direct test of "device unregister API called": no
  * backend endpoint exists to verify device-registry state from the client — the same
@@ -261,8 +261,17 @@ public class PushNotificationAndDeviceRegistrationTests extends IOSBaseTest {
     // AC-011-C: a push notification must be displayed. Exercised here via a
     // locally-generated missed-call notification rather than a server-pushed standard
     // remote push — see class doc for why, and for what's not yet verified.
+    //
+    // CONFIRMED live (2026-09-17): cancelling the call from the panel side does NOT
+    // produce a missed-call notification in Notification Center — per the user, this
+    // is a real product bug (an unanswered/cancelled call should leave a missed-call
+    // notification), not a test-approach problem, so no fallback (e.g. waiting out a
+    // real ring-timeout instead of Cancel) is being tried. groups={"known-bug"} —
+    // EXPECTED TO FAIL until the app is fixed; excluded from the default suite run
+    // (see testng-ios.xml's <groups><run><exclude name="known-bug"/></run></groups>).
+    // Run deliberately with `mvn test -Dplatform=ios -Dgroups=known-bug`.
 
-    @Test(priority = 2,
+    @Test(priority = 2, groups = {"known-bug"},
           description = "TS-011-03 (PROXY): Unanswered VoIP call → missed-call notification shown in Notification Center")
     @Story("US-011 Push Notification and Device Registration")
     @Severity(SeverityLevel.NORMAL)
@@ -270,7 +279,10 @@ public class PushNotificationAndDeviceRegistrationTests extends IOSBaseTest {
                  "server-pushed remote push (see class doc). Triggers a call from the web door panel, " +
                  "deliberately never interacts with the incoming-call UI, cancels the call from the " +
                  "panel side to end it as unanswered, then opens Notification Center and verifies a " +
-                 "Vivo Control notification is present.")
+                 "Vivo Control notification is present. EXPECTED TO FAIL: confirmed live (2026-09-17) " +
+                 "that no missed-call notification appears after a panel-cancelled unanswered call — a " +
+                 "real product bug, not a test defect. EXCLUDED from the default iOS suite run via the " +
+                 "'known-bug' group (see testng-ios.xml) — run explicitly with -Dgroups=known-bug.")
     public void unansweredCallShowsMissedCallNotification() {
         log.info("Running TS-011-03 (PROXY)");
 

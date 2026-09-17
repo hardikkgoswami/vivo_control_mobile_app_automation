@@ -205,12 +205,12 @@ public class AuthenticatedWebViewLoadingTests extends IOSBaseTest {
     // InAppLanguageSwitchingTests does — same in-app toggle, same locators, already
     // proven via multiple passing live runs there.
     //
-    // Self-contained the same way TS-014-01/04 are (see
-    // feedback_verify_starting_state_before_switch_tests memory): resets to English
-    // first if the account is already Spanish, so switching to Spanish below is a
-    // genuine transition, not a no-op re-save. Always ends back in English
-    // regardless of outcome, so the rest of this suite (which locates elements by
-    // English text) isn't left in a Spanish state.
+    // Self-contained the same way TS-014-01/04 are: resets to English first if the
+    // account is already Spanish, so switching to Spanish below is a genuine
+    // transition, not a no-op re-save — without that check, this test could trivially
+    // "pass" by re-saving a language that was already active, proving nothing. Always
+    // ends back in English regardless of outcome, so the rest of this suite (which
+    // locates elements by English text) isn't left in a Spanish state.
 
     @Test(priority = 2,
           description = "TS-012-03 (PARTIAL): switching account language to Spanish changes rendered UI language")
@@ -233,6 +233,8 @@ public class AuthenticatedWebViewLoadingTests extends IOSBaseTest {
             log.info("TS-012-03 — account currently Spanish, resetting to English first so the " +
                     "switch below is a genuine transition, not a no-op");
             InAppLanguageSwitchingPage resetPage = accountPage.navigateToEditProfile();
+            Assert.assertTrue(resetPage.isDisplayed(),
+                    "TS-012-03 precondition failed: Edit Basic Information screen did not open");
             resetPage.selectEnglish();
             accountPage = resetPage.tapSave();
             accountPage.dismissUpdateToastIfPresent();
@@ -258,6 +260,8 @@ public class AuthenticatedWebViewLoadingTests extends IOSBaseTest {
 
         log.info("TS-012-03 — switching account language back to English for subsequent tests");
         InAppLanguageSwitchingPage revertPage = accountPage.navigateToEditProfile();
+        Assert.assertTrue(revertPage.isDisplayed(),
+                "TS-012-03 cleanup failed: Edit Basic Information screen did not open");
         revertPage.selectEnglish();
         accountPage = revertPage.tapSave();
         accountPage.dismissUpdateToastIfPresent();

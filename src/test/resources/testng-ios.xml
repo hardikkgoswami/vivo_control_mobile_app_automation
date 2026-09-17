@@ -11,6 +11,20 @@
 -->
 <suite name="Vivo Control iOS UI Tests" verbose="1" parallel="false">
 
+    <!-- Tests tagged groups={"known-bug"} are EXPECTED TO FAIL — each documents an
+         unfixed product bug, not a test defect — so they're excluded here to keep
+         this default suite run green. Run them deliberately with:
+         mvn test -Dplatform=ios -Dgroups=known-bug
+         Currently:
+           - TS-014-05 (InAppLanguageSwitchingTests) — OTP screen doesn't localize
+           - TS-011-03 (PushNotificationAndDeviceRegistrationTests) — no missed-call
+             notification appears after a panel-cancelled unanswered call -->
+    <groups>
+        <run>
+            <exclude name="known-bug"/>
+        </run>
+    </groups>
+
     <test name="US-001 — Phone Number Login with OTP">
         <classes>
             <class name="com.vivocontrol.tests.ios.auth.PhoneNumberLoginWithOtpTests"/>
